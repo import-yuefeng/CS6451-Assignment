@@ -8,3 +8,9 @@
     5. Other: UI UX (HTML) we can use AI to generate it.
 2. Hotel booking with revenue management (overbooking, dynamic rates, cancellation policies)
 3. CD/DVD/Movies/Book management system (borrow, return, price, dynamic policies, coupon)
+
+Sub systems:
+Manager subsystem
+Customer subsystem
+Pricing subsystem
+Booking subsystem
