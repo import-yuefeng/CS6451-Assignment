@@ -22,11 +22,11 @@
 
 | Team Member | Contributions | Issues Arising | Plan for Next Week |
 |---|---|---|---|
-| Member 1 - Thomas | Project Manager, Documentation Manager, Programming | Scope | Complete a suitable amount of work to develop the project |
-| Member 2 - Tom | Testing, DevOps, Programming, Architecture to define the classes | Scope | Complete a suitable amount of work to develop the project |
-| Member 3 - Jagrutii | Business Analyst/Requirements Engineer, Technical Lead, Programming | Scope | Complete a suitable amount of work to develop the project |
-| Member 4 - Snehal | Architect, Systems Analyst, Designer, Programming | Scope | Complete a suitable amount of work to develop the project |
-| **Notes** | | | |
+| Member 1 - Thomas | Project Manager, Documentation Manager, Programming | Scope | Complete a suitable amount of general work to develop the project, and collaboratively refine next week |
+| Member 2 - Tom | Testing, DevOps, Programming, Architecture to define the classes | Scope | Complete a suitable amount of work to develop the project, and collaboratively refine next week |
+| Member 3 - Jagrutii | Business Analyst/Requirements Engineer, Technical Lead, Programming | Scope | Complete a suitable amount of work to develop the project, and collaboratively refine next week |
+| Member 4 - Snehal | Architect, Systems Analyst, Designer, Programming | Scope | Complete a suitable amount of work to develop the project, and collaboratively refine next week |
+| **Notes** | | |We will organise a date and time to meet up that suits everybody's schedule |
 
 ### DD/MM/YYYY
 
