@@ -9,8 +9,9 @@
 2. Hotel booking with revenue management (overbooking, dynamic rates, cancellation policies)
 3. CD/DVD/Movies/Book management system (borrow, return, price, dynamic policies, coupon)
 
-Sub systems:
-Manager subsystem
-Customer subsystem
-Pricing subsystem
-Booking subsystem
+## 4. Subsystems
+
+- Manager subsystem
+- Customer subsystem
+- Pricing subsystem
+- Booking subsystem
