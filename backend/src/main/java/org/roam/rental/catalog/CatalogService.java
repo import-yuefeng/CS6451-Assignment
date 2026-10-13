@@ -41,7 +41,11 @@ public class CatalogService {
             throw ApiException.invalid("Some trip details need a look.", Map.of("to", "Return has to be after pick-up."));
         }
 
-        int days = (int) Duration.between(trip.from(), trip.to()).toDays();
+        long minutes = Duration.between(trip.from(), trip.to()).toMinutes();
+        int days = (int) Math.ceil(minutes / 1440);
+
+        // the minimum rented value is 1
+        if (days == 0) days = 1;
             
         Map<String, Integer> power = new LinkedHashMap<>();
         power.put("gas", 30);
