@@ -3,23 +3,25 @@
 The contract between the Roam web frontend and the backend. The backend owns every business rule: availability, pricing, driver eligibility, fleet status and the booking lifecycle. The frontend only renders what these endpoints return and shows validation messages next to the fields they name.
 
 - **Machine-readable spec:** [`openapi.yaml`](./openapi.yaml). Import it into Postman, Insomnia or a code generator.
-- **Reference implementation:** [`src/mocks/handlers.ts`](../src/mocks/handlers.ts) and [`src/mocks/pricing.ts`](../src/mocks/pricing.ts). Every example below is the real output of these mocks.
-- **TypeScript types:** [`src/api/types.ts`](../src/api/types.ts). Keep these, `openapi.yaml` and this file in sync.
+- **Reference implementation:** [`src/mocks/handlers.ts`](../frontend/src/mocks/handlers.ts) and [`src/mocks/pricing.ts`](../frontend/src/mocks/pricing.ts). Every example below is the real output of these mocks.
+- **TypeScript types:** [`src/api/types.ts`](../frontend/src/api/types.ts). Keep these, `openapi.yaml` and this file in sync.
 
-> Examples are generated with `npm run docs:examples`, which calls each mock endpoint and rewrites the blocks between `<!-- ex:… -->` markers. Don't edit those blocks by hand.
+> Examples are generated with `npm run docs:examples`, which signs in as the demo accounts, calls each mock endpoint with the mock clock pinned to 2026-10-07 09:30, and rewrites the blocks between `<!-- ex:… -->` markers. Don't edit those blocks by hand.
 
 ## Contents
 
 1. [Conventions](#1-conventions)
-2. [Errors](#2-errors)
-3. [Domain rules](#3-domain-rules)
-4. [Customer endpoints](#4-customer-endpoints)
-5. [Staff · fleet](#5-staff--fleet)
-6. [Staff · customers](#6-staff--customers)
-7. [Staff · pricing](#7-staff--pricing)
-8. [Staff · bookings](#8-staff--bookings)
-9. [Not built yet: what the backend still needs](#9-not-built-yet-what-the-backend-still-needs)
-10. [Endpoint index](#10-endpoint-index)
+2. [Authentication and roles](#2-authentication-and-roles)
+3. [Errors](#3-errors)
+4. [Pagination](#4-pagination)
+5. [Domain rules](#5-domain-rules)
+6. [Customer endpoints](#6-customer-endpoints)
+7. [Staff · fleet](#7-staff--fleet)
+8. [Staff · customers](#8-staff--customers)
+9. [Staff · pricing](#9-staff--pricing)
+10. [Staff · bookings](#10-staff--bookings)
+11. [Open questions](#11-open-questions)
+12. [Endpoint index](#12-endpoint-index)
 
 ---
 
@@ -28,18 +30,182 @@ The contract between the Roam web frontend and the backend. The backend owns eve
 | Topic | Rule |
 |---|---|
 | Base URL | `/api`. In development the Vite server proxies `/api` to `http://localhost:8080`. In production, set `VITE_API_BASE_URL` if the API is on another origin. |
-| Format | JSON in and out, `Content-Type: application/json`, UTF-8. |
+| Format | JSON in and out, `Content-Type: application/json`, UTF-8. The one exception is `POST /licenses` (multipart). |
 | Money | **EUR**, a JSON number with 2 decimals (`539.4` means €539.40). Never strings, never cents. Every price-bearing response includes `"currency": "EUR"`. |
 | Rounding | Round half up to 2 decimals **after every pricing step**, then add. `runningTotal` on each quote line is the rounded total so far. |
-| Date-times | Local time at the pick-up branch, ISO 8601 without a zone: `2026-10-16T10:00`. Branches are in `Europe/Berlin` / `Europe/Amsterdam`; store UTC internally if you like, but send and accept local. |
-| Dates / months | `YYYY-MM-DD` (date of birth), `YYYY-MM` (license expiry), `MM-DD` (season bands). |
-| IDs | Location `code` (`FRA`), class `id` (`suv`), vehicle `unit` (`FRA-0142`), booking `ref` (`RM-48213`), customer `id`. All are strings. |
+| Date-times | Local time at the branch, ISO 8601 without a zone: `2026-10-16T10:00`. Branches are in `Europe/Berlin` / `Europe/Amsterdam`; store UTC internally if you like, but send and accept local. |
+| Dates / months | `YYYY-MM-DD` (date of birth, staff `date`), `YYYY-MM` (license expiry), `MM-DD` (season bands). |
+| Server clock | Anything that depends on "now" is computed by the server: `Booking.daysUntilPickup`, `StaffBookingsResponse.date`, `StaffBookingDetail.now`, `heldUntil`. The UI never uses the browser clock for these. |
+| IDs | Location `code` (`FRA`), class `id` (`suv`), vehicle `unit` (`FRA-0142`, prefixed with its branch), booking `ref` (`RM-48213`), customer `id`. All are strings. |
 | Distances | Kilometres. Odometer values are integers in km. |
 | Customer-facing text | Strings such as quote `label`, check `detail`, error `message` and `fields` are **shown verbatim**. Write them for customers: plain language, no codes. |
-| Credentials | The client sends `credentials: 'include'`, so cookie sessions work. If the API is cross-origin, enable CORS with credentials. See [§9](#9-not-built-yet-what-the-backend-still-needs) for auth. |
-| Latency | `POST /quotes` is called on every change on the Extras page. Keep it under 200 ms. |
+| Images | `imageUrl` may be a path on the frontend (`/cars/rav4.jpg`) or an absolute CDN URL; the UI uses it as-is. Prefer absolute URLs in production. |
+| Latency | `POST /quotes` is called on every change on the Extras page, and the return inspection is priced on every change. Keep both under 200 ms. |
 
-## 2. Errors
+## 2. Authentication and roles
+
+Sessions are cookie-based. `POST /auth/login` sets an **HttpOnly, Secure, SameSite=Lax** session cookie; the client sends it on every request (`credentials: 'include'`). If the API is on another origin, enable CORS with credentials for the app's origin.
+
+| Role | Can use |
+|---|---|
+| (signed out) | `/locations`, `/availability`, `/catalog`, `/quotes` (priced at the Blue tier), `/auth/login` |
+| `customer` | Everything above (priced at their own tier), `/me`, `/eligibility`, `/licenses`, `/bookings/**` for **their own** bookings |
+| `staff` | `/staff/**` for the branches in `StaffMe.branches`, except the manager-only actions below |
+| `manager` | Everything staff can do, plus `PUT /staff/pricing/**` and `POST /staff/customers/{id}/unblock` |
+
+Rules:
+
+- No session → **401** `unauthenticated`. Signed in but wrong role → **403** `forbidden`. A customer asking for someone else's booking gets **404**, so refs can't be probed.
+- Prices depend on the signed-in customer's loyalty tier. After sign-in or sign-out the UI refetches everything.
+- Staff choose a branch in the header. Every staff call that is branch-scoped sends it as `?location=` (or `location` in the body); the server checks it against the staff member's branches and answers **403** otherwise.
+
+The client treats a 401 on any call as "signed out": the customer site opens a sign-in sheet, and the staff console redirects to `/staff/login?next=…`.
+
+### `POST /auth/login`
+
+Body: `{ email, password }`. Returns the role so the UI can check it signed in on the right surface (a customer account can't use the staff console and the other way round).
+
+<!-- ex:login -->
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jordan@roam.test",
+  "password": "roam-demo"
+}
+```
+```json
+// 200
+{
+  "role": "customer"
+}
+```
+<!-- /ex -->
+
+<!-- ex:login_401 -->
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jordan@roam.test",
+  "password": "wrong"
+}
+```
+```json
+// 401
+{
+  "error": {
+    "code": "invalid_credentials",
+    "message": "That email and password don’t match."
+  }
+}
+```
+<!-- /ex -->
+
+### `POST /auth/logout`
+
+Clears the session. **204**, no body.
+
+### `GET /me`
+
+The signed-in customer. `driver` is the saved driver profile; the driver step is prefilled from it. `cards` drives the payment check. 401 when signed out, 403 for staff accounts.
+
+<!-- ex:me -->
+```http
+GET /api/me
+```
+```json
+// 200
+{
+  "id": "c1",
+  "firstName": "Jordan",
+  "lastName": "Reyes",
+  "email": "jordan@roam.test",
+  "tier": "gold",
+  "driver": {
+    "firstName": "Jordan",
+    "lastName": "Reyes",
+    "dateOfBirth": "1991-04-12",
+    "phone": "+49 69 5550 1480",
+    "licenseNumber": "B072RX49104",
+    "licenseRegion": "Germany",
+    "licenseExpiry": "2029-03"
+  },
+  "cards": [
+    {
+      "brand": "Visa",
+      "last4": "4417"
+    }
+  ]
+}
+```
+<!-- /ex -->
+
+<!-- ex:me_401 -->
+```http
+GET /api/me
+```
+```json
+// 401
+{
+  "error": {
+    "code": "unauthenticated",
+    "message": "Please sign in to continue."
+  }
+}
+```
+<!-- /ex -->
+
+### `GET /staff/me`
+
+The signed-in staff member, their role, and the branches they may work in. `defaultBranch` is preselected the first time.
+
+<!-- ex:staff_me -->
+```http
+GET /api/staff/me
+```
+```json
+// 200
+{
+  "id": "s1",
+  "name": "Ana Kovač",
+  "initials": "AK",
+  "role": "staff",
+  "branches": [
+    {
+      "code": "FRA",
+      "name": "Frankfurt Airport",
+      "city": "Frankfurt"
+    },
+    {
+      "code": "MUC",
+      "name": "Munich Airport",
+      "city": "Munich"
+    }
+  ],
+  "defaultBranch": "FRA"
+}
+```
+<!-- /ex -->
+
+<!-- ex:staff_me_401 -->
+```http
+GET /api/staff/me
+```
+```json
+// 401
+{
+  "error": {
+    "code": "unauthenticated",
+    "message": "Please sign in to continue."
+  }
+}
+```
+<!-- /ex -->
+
+## 3. Errors
 
 Every non-2xx response has this body:
 
@@ -50,14 +216,17 @@ Every non-2xx response has this body:
 | Status | `code` | When | What the UI does |
 |---|---|---|---|
 | 400 | `bad_request` | Body isn't valid JSON or misses required keys | Shows `message` in a toast |
-| 401 | `unauthenticated` | Not signed in *(not built yet)* | Should redirect to sign-in |
-| 403 | `forbidden` | Signed in, wrong role *(not built yet)* | Shows `message` |
-| 404 | `not_found` | Unknown `ref`, `unit` or `id` | Shows a not-found notice |
-| 409 | `conflict`, `not_eligible` | A business rule blocks the action (car still on rent, wrong booking stage, driver not eligible) | Shows `message`, and rolls back optimistic UI |
+| 401 | `unauthenticated`, `invalid_credentials` | No session / wrong email or password | Opens sign-in (customer) or redirects to `/staff/login` (staff); on the login form shows `message` |
+| 403 | `forbidden` | Signed in, wrong role or branch | Shows `message`; manager-only buttons are disabled up front |
+| 404 | `not_found` | Unknown `ref`, `unit` or `id`, or a booking that isn't yours | Shows a not-found state |
+| 409 | `conflict` | A business rule blocks the action (car still on rent, wrong booking stage) | Shows `message`, rolls back optimistic UI |
+| 409 | `not_eligible` | `POST /bookings` but the driver fails a check | Shows `message` |
+| 409 | `price_changed` | `POST /bookings` but the server's price differs from `quoteId` | Shows old vs new price and asks to confirm. **Carries `error.quote`**, the new quote |
 | 422 | `validation_failed` | One or more fields are invalid | Puts each `fields[key]` message under the matching input |
-| 5xx | any | Server fault | Generic toast; the request can be retried |
+| 5xx | any | Server fault | Generic toast; reads are retried once |
+| – | `network` | The request never reached the server (client-side only) | "We can’t reach the server" |
 
-**The keys in `fields` must match request field names** (`pickup`, `to`, `dateOfBirth`, `licenseExpiry`, `plate`, `reason`, `note`, `acceptedTerms`…). For season bands they're band ids, and for pipeline order the key is `order`.
+**The keys in `fields` must match request field names** (`pickup`, `to`, `dateOfBirth`, `licenseExpiry`, `file`, `plate`, `reason`, `note`, `acceptedTerms`…). For season bands they're band ids, and for pipeline order the key is `order`.
 
 <!-- ex:availability_422 -->
 ```http
@@ -79,24 +248,91 @@ GET /api/availability?pickup=FRA&dropoff=XXX&from=2026-10-20T10:00&to=2026-10-16
 ```
 <!-- /ex -->
 
-## 3. Domain rules
+## 4. Pagination
+
+List endpoints that can grow (`GET /staff/fleet`, `GET /staff/customers`) are cursor-paginated:
+
+| Query | Meaning |
+|---|---|
+| `limit` | Page size, 1–200. Defaults: fleet 50, customers 25 |
+| `cursor` | Opaque string from the previous page's `nextCursor`. Omit for the first page |
+
+Responses add `nextCursor` (`null` on the last page) and `total` (items matching the filters across all pages). Treat the cursor as opaque: the mock uses an offset, a real backend may encode a keyset.
+
+The fleet board loads each status column separately: 4 cars first, then 8 more per "Show more".
+
+<!-- ex:fleet_page2 -->
+```http
+GET /api/staff/fleet?location=FRA&status=available&limit=4&cursor=4
+```
+```json
+// 200
+{
+  "location": {
+    "code": "FRA",
+    "name": "Frankfurt Airport",
+    "city": "Frankfurt"
+  },
+  "counts": {
+    "available": 38,
+    "reserved": 12,
+    "on_rent": 61,
+    "maintenance": 7,
+    "retired": 2
+  },
+  "vehicles": [
+    {
+      "unit": "FRA-0301",
+      "model": "Tesla Model 3",
+      "year": 2024,
+      "classId": "midsize",
+      "className": "Midsize",
+      "plate": "F-PB 401",
+      "status": "available",
+      "note": "Lot B · Bay 2",
+      "odometer": 19077,
+      "imageUrl": "/cars/model3.jpg",
+      "electric": true
+    },
+    {
+      "unit": "FRA-0302",
+      "model": "Toyota RAV4",
+      "year": 2025,
+      "classId": "suv",
+      "className": "SUV",
+      "plate": "F-QI 402",
+      "status": "available",
+      "note": "Lot C · Bay 3",
+      "odometer": 20054,
+      "imageUrl": "/cars/rav4.jpg",
+      "electric": false
+    },
+    "… 2 more"
+  ],
+  "nextCursor": "8",
+  "total": 38
+}
+```
+<!-- /ex -->
+
+## 5. Domain rules
 
 These rules live in the backend. The mocks implement them so the UI can be built; treat the numbers as defaults that staff can change.
 
-### 3.1 Rental length
+### 5.1 Rental length
 
-`days = ceil((to − from) / 24 h)`, minimum 1. Oct 16 10:00 → Oct 20 10:00 is 4 days; returning at 10:01 would make it 5 days, but the late-return policy (§3.6) applies first at check-in.
+`days = ceil((to − from) / 24 h)`, minimum 1. Oct 16 10:00 → Oct 20 10:00 is 4 days.
 
-### 3.2 Pricing pipeline
+### 5.2 Pricing pipeline
 
-A quote is produced by running the **enabled plug-ins in their configured order** (staff can reorder and toggle them, see §7). Each plug-in appends one or more `QuoteLine`s:
+A quote is produced by running the **enabled plug-ins in their configured order** (managers can reorder and toggle them, see §9). Each plug-in appends one or more `QuoteLine`s:
 
 | Order | Plug-in `id` | Kind | Effect | Default values |
 |---|---|---|---|---|
 | 1 | `base` | base | `class base rate × days` | Compact 42, Midsize 58, SUV 64, Premium 96, Minivan 78, Convertible 88 €/day |
 | 2 | `season` | multiplier | × multiplier of the band containing the pick-up date | Winter 0.90 (Jan 6–Mar 14), Spring break 1.15 (Mar 15–Apr 12), Summer 1.25 (Jun 1–Aug 31), Autumn shoulder 1.10 (Sep 1–Nov 20), Holidays 1.30 (Nov 21–Jan 5), otherwise 1.00 |
 | 3 | `length` | multiplier | Discount by rental length | 3–6 days × 0.95, 7+ days × 0.85 |
-| 4 | `loyalty` | multiplier | Loyalty tier discount | Blue 1.00, Silver 0.95, Gold 0.90 |
+| 4 | `loyalty` | multiplier | The **signed-in customer's** tier | Blue 1.00 (also signed out), Silver 0.95, Gold 0.90 |
 | 5 | `young` | per day | Surcharge for drivers aged 21–24 | +€25/day; otherwise a `skipped` line |
 | 6 | `oneway` | fee | One-way drop-off fee from a route table | FRA↔MUC 95, FRA↔BER 120, FRA↔AMS 45, MUC↔BER 140, other routes 150 |
 | 7 | `addons` | per day | Each add-on and the protection tier × days | GPS 9, child seat 12, extra driver 15; protection Basic 0, Standard 16, Full 28 €/day |
@@ -111,7 +347,11 @@ Rules that must hold:
 - **Worked example** (SUV, FRA→MUC, Oct 16–20, Gold, GPS + Full cover): 256.00 → +25.60 → −14.08 → −26.75 = **240.77** rental, +95 one-way, +36 GPS, +112 Full cover = 483.77, +55.63 tax = **€539.40**.
 - `perDay` on availability = (base + multipliers) / days, before fees, add-ons and tax: SUV 240.77 / 4 = **60.19**.
 
-### 3.3 Driver eligibility
+### 5.3 Quotes and price changes
+
+Every `/quotes` response has a `quoteId`. The server keeps what it quoted. On `POST /bookings` it **re-prices from scratch**, using the age computed from `driver.dateOfBirth` (not the `trip.driverAge` chosen on the search page) and the signed-in customer's tier. If the total differs from the quote, or the quote is unknown or expired, it answers **409 `price_changed`** with the new quote in `error.quote`. The UI shows old and new price; when the customer confirms, it sends `POST /bookings` again with the new `quoteId`.
+
+### 5.4 Driver eligibility
 
 `POST /eligibility` runs four checks. Each returns `pass`, `warn` or `fail`. The driver is eligible when **no check fails**; warnings are allowed.
 
@@ -120,13 +360,13 @@ Rules that must hold:
 | `age` | 25 or older at pick-up | 21–24 (young-driver fee applies) | under 21 |
 | `license` | Expiry month after the return month | Expires during the trip | Expiry month before the pick-up month |
 | `history` | No blacklist entry | – | On the blacklist (unpaid damage, fraud…) |
-| `payment` | Card on file can take the €300 hold | – | Hold declined |
+| `payment` | A card on file can take the €300 hold | – | No card, or the hold is declined |
 
-When `eligible` is `false`, also return `heldUntil` (the car is kept until then), a customer-facing `headline` and `explanation`, and `fixes`: the options the UI turns into buttons (`upload_license`, `change_driver`, `call`).
+When `eligible` is `false`, also return `heldUntil` (the car is kept until then: 24 h before pick-up in the mock), a customer-facing `headline` and `explanation`, and `fixes`: the options the UI turns into buttons (`upload_license`, `change_driver`, `call`).
 
-> ⚠️ `trip.driverAge` (chosen on the search page, used for pricing) and the age computed from `driver.dateOfBirth` can differ. At `POST /bookings`, recompute from the date of birth and re-price if the age band changed.
+`upload_license` opens a file picker and posts to `POST /licenses`. On success the UI updates the driver with the returned license data and runs `/eligibility` again.
 
-### 3.4 Booking lifecycle (customer view)
+### 5.5 Booking lifecycle (customer view)
 
 ```
 reserved ──checkout──▶ picked_up ──(on the road)──▶ returned ──close──▶ closed
@@ -134,23 +374,23 @@ reserved ──checkout──▶ picked_up ──(on the road)──▶ returned
     └──cancel──▶ cancelled        (free until 24 h before pick-up)
 ```
 
-`Booking.timeline` is the server's rendering of this for the customer: 5 steps (`reserved`, `picked_up`, `on_road`, `returned`, `closed`), each `done` / `current` / `todo`.
+`Booking.timeline` is the server's rendering of this for the customer: 5 steps (`reserved`, `picked_up`, `on_road`, `returned`, `closed`), each `done` / `current` / `todo`. Only `reserved` bookings can be changed or cancelled (409 otherwise).
 
-### 3.5 Vehicle status (fleet board)
+### 5.6 Vehicle status (fleet board)
 
 `available`, `reserved`, `on_rent`, `maintenance`, `retired`. Staff move cars by dragging between columns, which calls `PATCH /staff/fleet/{unit}/status`. Rules:
 
 - `on_rent → available` is **409**: a car comes back through the booking check-in, not the board.
 - `→ maintenance` requires a `reason` (422 without it) and opens a repair ticket. Open bookings for that car should be moved to another unit.
-- `retired` is terminal.
+- `retired` is terminal (409 on any change).
 
-### 3.6 Return charges
+### 5.7 Return charges
 
 At return inspection (`POST /staff/bookings/{ref}/inspection`):
 
 | Charge | Rule |
 |---|---|
-| Late return | 29 minutes of grace after the booked return time, then €16 per started hour |
+| Late return | Counted from the **booked** return time (`StaffBookingDetail.to`): 29 minutes of grace, then €16 per started hour |
 | Refuel | Missing eighths × 7 L × €1.90 (a 56 L tank) |
 | Damage | Listed per zone; the amount depends on the protection tier (€0 under Full cover) |
 | Tax | Pick-up branch rate on the new charges |
@@ -159,11 +399,11 @@ The card hold (€300) is released when the booking is closed.
 
 ---
 
-## 4. Customer endpoints
+## 6. Customer endpoints
 
 ### `GET /locations`
 
-The branches available for pick-up and return.
+The branches available for pick-up and return. Public.
 
 <!-- ex:locations -->
 ```http
@@ -198,14 +438,14 @@ GET /api/locations
 
 ### `GET /availability`
 
-Vehicle classes for a trip, with prices after season, length and loyalty.
+Vehicle classes for a trip, with prices after season, length and loyalty. Public; signed-in customers see their tier's price.
 
 | Query | Type | Required | Notes |
 |---|---|---|---|
 | `pickup` | string | ✓ | Location code |
 | `dropoff` | string | ✓ | Location code; same as `pickup` for a round trip |
 | `from`, `to` | local date-time | ✓ | `to` must be after `from` |
-| `driverAge` | integer | ✓ | ≥ 21 |
+| `driverAge` | integer | ✓ | ≥ 21. Used for this price only; the booking re-checks the real age (§5.3) |
 
 Response fields per class: `available` (0 means sold out; the UI offers "tell me if one frees up"), `perDay`, `rentalTotal`, `oneWayFee`, and an optional `badge` (`best` / `scarce`). `facets` drives the filter counts.
 
@@ -283,7 +523,7 @@ GET /api/availability?pickup=FRA&dropoff=MUC&from=2026-10-16T10:00&to=2026-10-20
 
 ### `GET /catalog`
 
-Protection tiers, add-ons and the policy texts shown on the review page.
+Protection tiers, add-ons and the policy texts shown on the review page. Public.
 
 <!-- ex:catalog -->
 ```http
@@ -351,7 +591,7 @@ GET /api/catalog
 
 ### `POST /quotes`
 
-Prices one configuration. Called on every change on the Extras page and again on Review. Returns the lines in pipeline order; the UI shows them word for word.
+Prices one configuration. Public. Called on every change on the Extras page and again on Review. Returns the lines in pipeline order; the UI shows them word for word.
 
 | Body | Type | Notes |
 |---|---|---|
@@ -383,7 +623,7 @@ Content-Type: application/json
 ```json
 // 200
 {
-  "quoteId": "Q-PY3YT8",
+  "quoteId": "Q-RKJ1MA",
   "currency": "EUR",
   "lines": [
     {
@@ -467,7 +707,7 @@ Content-Type: application/json
 ```
 <!-- /ex -->
 
-### `POST /eligibility`
+### `POST /eligibility` · customer
 
 Body: `{ driver, trip }`. A 200 with `eligible: false` is a normal answer, not an error. 422 is only for missing or malformed fields.
 
@@ -653,14 +893,58 @@ Content-Type: application/json
 ```
 <!-- /ex -->
 
-### `POST /bookings`
+### `POST /licenses` · customer
 
-Reserves the car. The server must **re-run pricing and eligibility**. Never trust the client's numbers. `quoteId` identifies the quote the customer saw.
+Uploads a renewed license. `multipart/form-data` with `file` (JPG, PNG, HEIC, WebP or PDF, at most 10 MB) and `licenseNumber`. Returns `verified` with the new license data, or `pending_review` when a person has to look at it (the UI then tells the customer and lets them continue later).
+
+<!-- ex:license_upload -->
+```http
+POST /api/licenses
+Content-Type: multipart/form-data
+
+file: <image/jpeg, 2048 bytes>
+licenseNumber: B072RX49104
+```
+```json
+// 200
+{
+  "status": "verified",
+  "licenseNumber": "B072RX49104",
+  "licenseRegion": "Germany",
+  "licenseExpiry": "2036-10"
+}
+```
+<!-- /ex -->
+
+<!-- ex:license_upload_422 -->
+```http
+POST /api/licenses
+Content-Type: multipart/form-data
+
+file: <text/plain, 5 bytes>
+```
+```json
+// 422
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "That file type isn’t supported.",
+    "fields": {
+      "file": "Use a JPG, PNG, HEIC or PDF."
+    }
+  }
+}
+```
+<!-- /ex -->
+
+### `POST /bookings` · customer
+
+Reserves the car. The server must **re-run pricing and eligibility** (§5.3). Never trust the client's numbers.
 
 | Body | Notes |
 |---|---|
 | `trip`, `classId`, `protectionId`, `addonIds` | As in `/quotes` |
-| `quoteId` | From the last `/quotes` response |
+| `quoteId` | From the last `/quotes` response, or from `error.quote` after a `price_changed` |
 | `driver` | `firstName`, `lastName`, `dateOfBirth`, `phone`, `licenseNumber`, `licenseRegion`, `licenseExpiry` |
 | `acceptedTerms` | Must be `true` |
 
@@ -684,7 +968,7 @@ Content-Type: application/json
   "addonIds": [
     "gps"
   ],
-  "quoteId": "Q-8F2K1A",
+  "quoteId": "Q-RKJ1MA",
   "driver": {
     "firstName": "Jordan",
     "lastName": "Reyes",
@@ -743,7 +1027,7 @@ Content-Type: application/json
     "gps"
   ],
   "quote": {
-    "quoteId": "Q-69YR1Z",
+    "quoteId": "Q-O68SYG",
     "currency": "EUR",
     "lines": [
       {
@@ -869,7 +1153,8 @@ Content-Type: application/json
     },
     "… 3 more"
   ],
-  "pickupPoint": "Terminal shuttle, stop 4"
+  "pickupPoint": "Terminal shuttle, stop 4",
+  "daysUntilPickup": 10
 }
 ```
 <!-- /ex -->
@@ -894,7 +1179,7 @@ Content-Type: application/json
   "addonIds": [
     "gps"
   ],
-  "quoteId": "Q-8F2K1A",
+  "quoteId": "Q-RKJ1MA",
   "driver": {
     "firstName": "Jordan",
     "lastName": "Reyes",
@@ -941,7 +1226,7 @@ Content-Type: application/json
   "addonIds": [
     "gps"
   ],
-  "quoteId": "Q-8F2K1A",
+  "quoteId": "Q-RKJ1MA",
   "driver": {
     "firstName": "Jordan",
     "lastName": "Reyes",
@@ -965,7 +1250,135 @@ Content-Type: application/json
 ```
 <!-- /ex -->
 
-### `GET /bookings/{ref}`
+Price changed. Here the quote assumed age 35, but the license says the driver is 22, so the young-driver fee applies:
+
+<!-- ex:booking_price_changed -->
+```http
+POST /api/bookings
+Content-Type: application/json
+
+{
+  "trip": {
+    "pickup": "FRA",
+    "dropoff": "MUC",
+    "from": "2026-10-16T10:00",
+    "to": "2026-10-20T10:00",
+    "driverAge": 35
+  },
+  "classId": "suv",
+  "protectionId": "full",
+  "addonIds": [
+    "gps"
+  ],
+  "quoteId": "Q-RKJ1MA",
+  "driver": {
+    "firstName": "Jordan",
+    "lastName": "Reyes",
+    "dateOfBirth": "2004-05-01",
+    "phone": "+49 69 5550 1480",
+    "licenseNumber": "B072RX49104",
+    "licenseRegion": "Germany",
+    "licenseExpiry": "2029-03"
+  },
+  "acceptedTerms": true
+}
+```
+```json
+// 409
+{
+  "error": {
+    "code": "price_changed",
+    "message": "The price changed from €539.40 to €650.90.",
+    "quote": {
+      "quoteId": "Q-DDMW0B",
+      "currency": "EUR",
+      "lines": [
+        {
+          "pluginId": "base",
+          "label": "SUV for 4 days",
+          "detail": "€64 a day",
+          "amount": 256,
+          "kind": "base",
+          "runningTotal": 256
+        },
+        {
+          "pluginId": "season",
+          "label": "Autumn shoulder season, prices are 10% higher",
+          "amount": 25.6,
+          "kind": "multiplier",
+          "detail": "×1.10",
+          "runningTotal": 281.6
+        },
+        {
+          "pluginId": "length",
+          "label": "Trips of 3–6 days get 5% off",
+          "amount": -14.08,
+          "kind": "multiplier",
+          "detail": "×0.95",
+          "runningTotal": 267.52
+        },
+        {
+          "pluginId": "loyalty",
+          "label": "You’re Gold, so you save 10%",
+          "amount": -26.75,
+          "kind": "multiplier",
+          "detail": "×0.90",
+          "runningTotal": 240.77
+        },
+        {
+          "pluginId": "young",
+          "label": "Young driver fee",
+          "detail": "€25 a day · age 22",
+          "amount": 100,
+          "kind": "fee",
+          "runningTotal": 340.77
+        },
+        {
+          "pluginId": "oneway",
+          "label": "Dropping off in Munich",
+          "detail": "One-way fee",
+          "amount": 95,
+          "kind": "fee",
+          "runningTotal": 435.77
+        },
+        {
+          "pluginId": "addons",
+          "label": "GPS navigation",
+          "detail": "€9 a day",
+          "amount": 36,
+          "kind": "addon",
+          "runningTotal": 471.77
+        },
+        {
+          "pluginId": "addons",
+          "label": "Full cover protection",
+          "detail": "€28 a day",
+          "amount": 112,
+          "kind": "addon",
+          "runningTotal": 583.77
+        },
+        {
+          "pluginId": "tax",
+          "label": "Taxes and airport fees",
+          "detail": "11.5%",
+          "amount": 67.13,
+          "kind": "tax",
+          "runningTotal": 650.9
+        }
+      ],
+      "total": 650.9,
+      "dueNow": 0,
+      "cardHold": 300,
+      "freeCancelUntil": "2026-10-15T10:00"
+    }
+  }
+}
+```
+<!-- /ex -->
+
+### `GET /bookings/{ref}` · customer, own bookings
+
+`daysUntilPickup` comes from the server's clock (0 means today).
 
 <!-- ex:booking_get -->
 ```http
@@ -998,8 +1411,8 @@ GET /api/bookings/RM-48213
     "power": "hybrid",
     "efficiency": "Hybrid · 6.0 L/100 km",
     "available": 14,
-    "perDay": 60.19,
-    "rentalTotal": 240.77,
+    "perDay": 66.88,
+    "rentalTotal": 267.52,
     "oneWayFee": 0
   },
   "unit": "FRA-0142",
@@ -1017,7 +1430,7 @@ GET /api/bookings/RM-48213
     "gps"
   ],
   "quote": {
-    "quoteId": "Q-BJU7WX",
+    "quoteId": "Q-CJ41VA",
     "currency": "EUR",
     "lines": [
       {
@@ -1143,7 +1556,8 @@ GET /api/bookings/RM-48213
     },
     "… 3 more"
   ],
-  "pickupPoint": "Terminal shuttle, stop 4"
+  "pickupPoint": "Terminal shuttle, stop 4",
+  "daysUntilPickup": 10
 }
 ```
 <!-- /ex -->
@@ -1163,9 +1577,9 @@ GET /api/bookings/RM-00000
 ```
 <!-- /ex -->
 
-### `PATCH /bookings/{ref}`
+### `PATCH /bookings/{ref}` · customer, own bookings
 
-Changes add-ons, protection or the return time before pick-up. Send only the fields that change. The response is the whole booking with a recalculated `quote`.
+Changes add-ons, protection or the return time before pick-up. Send only the fields that change. The response is the whole booking with a recalculated `quote`. 409 once the booking isn't `reserved`.
 
 | Body | Notes |
 |---|---|
@@ -1232,7 +1646,7 @@ Content-Type: application/json
     "child_seat"
   ],
   "quote": {
-    "quoteId": "Q-357RUD",
+    "quoteId": "Q-4I4EM1",
     "currency": "EUR",
     "lines": [
       {
@@ -1366,12 +1780,13 @@ Content-Type: application/json
     },
     "… 3 more"
   ],
-  "pickupPoint": "Terminal shuttle, stop 4"
+  "pickupPoint": "Terminal shuttle, stop 4",
+  "daysUntilPickup": 10
 }
 ```
 <!-- /ex -->
 
-### `POST /bookings/{ref}/cancel`
+### `POST /bookings/{ref}/cancel` · customer, own bookings
 
 Free until `quote.freeCancelUntil`. Returns the booking with `status: "cancelled"`.
 
@@ -1426,7 +1841,7 @@ POST /api/bookings/RM-48301/cancel
     "child_seat"
   ],
   "quote": {
-    "quoteId": "Q-357RUD",
+    "quoteId": "Q-4I4EM1",
     "currency": "EUR",
     "lines": [
       {
@@ -1560,29 +1975,33 @@ POST /api/bookings/RM-48301/cancel
     },
     "… 3 more"
   ],
-  "pickupPoint": "Terminal shuttle, stop 4"
+  "pickupPoint": "Terminal shuttle, stop 4",
+  "daysUntilPickup": 10
 }
 ```
 <!-- /ex -->
 
 ---
 
-## 5. Staff · fleet
+## 7. Staff · fleet
+
+All staff endpoints need a `staff` or `manager` session.
 
 ### `GET /staff/fleet`
 
 | Query | Notes |
 |---|---|
-| `location` | ✓ Branch code |
-| `status` | Optional filter |
+| `location` | ✓ Branch code; must be one of your branches (403 otherwise) |
+| `status` | Optional filter; the board asks once per column |
 | `classId` | Optional filter |
 | `search` | Matches unit, plate or model, case-insensitive |
+| `limit`, `cursor` | See §4 |
 
-`counts` always covers the whole branch, ignoring filters, so the column headers stay correct.
+`counts` always covers the whole branch, ignoring filters, so the column headers stay correct while searching.
 
 <!-- ex:fleet -->
 ```http
-GET /api/staff/fleet?location=FRA&search=rav4
+GET /api/staff/fleet?location=FRA&status=available&limit=4
 ```
 ```json
 // 200
@@ -1614,20 +2033,37 @@ GET /api/staff/fleet?location=FRA&search=rav4
       "electric": false
     },
     {
-      "unit": "FRA-0098",
-      "model": "Toyota RAV4",
-      "year": 2024,
-      "classId": "suv",
-      "className": "SUV",
-      "plate": "F-KX 97",
-      "status": "on_rent",
-      "note": "Due back Oct 17 · FRA",
-      "odometer": 27751,
-      "imageUrl": "/cars/rav4.jpg",
+      "unit": "FRA-0203",
+      "model": "BMW 5 Series",
+      "year": 2025,
+      "classId": "premium",
+      "className": "Premium",
+      "plate": "F-MB 87",
+      "status": "available",
+      "note": "Lot A · Bay 3",
+      "odometer": 6215,
+      "imageUrl": "/cars/bmw5.jpg",
       "electric": false
     },
-    "… 18 more"
-  ]
+    "… 2 more"
+  ],
+  "nextCursor": "4",
+  "total": 38
+}
+```
+<!-- /ex -->
+
+<!-- ex:fleet_403 -->
+```http
+GET /api/staff/fleet?location=BER
+```
+```json
+// 403
+{
+  "error": {
+    "code": "forbidden",
+    "message": "You don’t have access to BER."
+  }
 }
 ```
 <!-- /ex -->
@@ -1795,7 +2231,7 @@ GET /api/staff/vin/JTMEWRFV5SD041187
 
 ### `POST /staff/fleet`
 
-Adds a car. `availableImmediately: false` puts it in maintenance with an intake inspection. Plates must be unique (422 `fields.plate`).
+Adds a car to `location` (one of your branches). `availableImmediately: false` puts it in maintenance with an intake inspection. Plates must be unique (422 `fields.plate`).
 
 <!-- ex:vehicle_create -->
 ```http
@@ -1803,6 +2239,7 @@ POST /api/staff/fleet
 Content-Type: application/json
 
 {
+  "location": "FRA",
   "vin": "JTMEWRFV5SD041187",
   "classId": "suv",
   "plate": "F-LT 662",
@@ -1814,7 +2251,7 @@ Content-Type: application/json
 ```json
 // 201
 {
-  "unit": "FRA-0520",
+  "unit": "FRA-0525",
   "model": "Toyota RAV4",
   "year": 2025,
   "classId": "suv",
@@ -1831,66 +2268,111 @@ Content-Type: application/json
 
 ---
 
-## 6. Staff · customers
+## 8. Staff · customers
 
 ### `GET /staff/customers`
 
-Query: `search` (matches the name). Each customer has the four check results and an overall `result`: `eligible`, `review` or `blocked`.
+Query: `search` (matches the name), `limit`, `cursor` (§4). Each customer has the four check results and an overall `result`: `eligible`, `review` or `blocked`.
 
 <!-- ex:customers -->
 ```http
-GET /api/staff/customers?search=dana
+GET /api/staff/customers?limit=3
 ```
 ```json
 // 200
-[
-  {
-    "id": "c4",
-    "name": "Dana Whitfield",
-    "tier": "blue",
-    "since": "2023",
-    "rentals": 10,
-    "checks": {
-      "license": {
-        "status": "pass",
-        "label": "DE · to 2027"
+{
+  "customers": [
+    {
+      "id": "c1",
+      "name": "Jordan Reyes",
+      "tier": "gold",
+      "since": "2023",
+      "rentals": 7,
+      "checks": {
+        "license": {
+          "status": "pass",
+          "label": "DE · to 2029"
+        },
+        "age": {
+          "status": "pass",
+          "label": "35"
+        },
+        "history": {
+          "status": "pass",
+          "label": "Clear"
+        },
+        "payment": {
+          "status": "pass",
+          "label": "Visa 4417"
+        }
       },
-      "age": {
-        "status": "pass",
-        "label": "38"
-      },
-      "history": {
-        "status": "fail",
-        "label": "Blocked"
-      },
-      "payment": {
-        "status": "fail",
-        "label": "Declined ×2"
-      }
+      "result": "eligible",
+      "audit": []
     },
-    "result": "blocked",
-    "audit": [
-      {
-        "at": "Oct 3 · 09:12",
-        "by": "System",
-        "text": "Card declined twice at FRA counter"
+    {
+      "id": "c2",
+      "name": "Priya Natarajan",
+      "tier": "silver",
+      "since": "2023",
+      "rentals": 8,
+      "checks": {
+        "license": {
+          "status": "pass",
+          "label": "NL · to 2028"
+        },
+        "age": {
+          "status": "pass",
+          "label": "41"
+        },
+        "history": {
+          "status": "pass",
+          "label": "Clear"
+        },
+        "payment": {
+          "status": "pass",
+          "label": "Amex 1009"
+        }
       },
-      {
-        "at": "Jun 18 · 14:40",
-        "by": "Ana K., FRA",
-        "text": "Blocked: unpaid damage €1,240 on RM-39021"
+      "result": "eligible",
+      "audit": []
+    },
+    {
+      "id": "c3",
+      "name": "Marcus Webb",
+      "tier": "blue",
+      "since": "2023",
+      "rentals": 9,
+      "checks": {
+        "license": {
+          "status": "pass",
+          "label": "FR · to 2030"
+        },
+        "age": {
+          "status": "warn",
+          "label": "23 · +€25/day"
+        },
+        "history": {
+          "status": "pass",
+          "label": "Clear"
+        },
+        "payment": {
+          "status": "pass",
+          "label": "Visa 8812"
+        }
       },
-      "… 1 more"
-    ],
-    "blockReason": "€1,240 in damage on RM-39021 is still unpaid. Bookings are refused until it’s settled or a manager lifts the block."
-  }
-]
+      "result": "eligible",
+      "audit": []
+    }
+  ],
+  "nextCursor": "3",
+  "total": 7
+}
 ```
 <!-- /ex -->
 
-### `POST /staff/customers/{id}/unblock`
+### `POST /staff/customers/{id}/unblock` · manager
 
-Body: `{ note }`, at least 10 characters. Moves the customer to `review` and appends to `audit`. Should require a manager role (see §9).
+Body: `{ note }`, at least 10 characters. Moves the customer to `review` and appends to `audit` with the manager's name.
 
 <!-- ex:unblock -->
 ```http
@@ -1931,7 +2413,7 @@ Content-Type: application/json
   "audit": [
     {
       "at": "Just now",
-      "by": "You",
+      "by": "Lena B.",
       "text": "Block lifted: Damage paid in full on Oct 5, receipt R-118."
     },
     {
@@ -1969,9 +2451,33 @@ Content-Type: application/json
 ```
 <!-- /ex -->
 
+A staff (non-manager) account:
+
+<!-- ex:unblock_403 -->
+```http
+POST /api/staff/customers/c4/unblock
+Content-Type: application/json
+
+{
+  "note": "Damage paid in full on Oct 5, receipt R-118."
+}
+```
+```json
+// 403
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Only a manager can do this."
+  }
+}
+```
+<!-- /ex -->
+
 ---
 
-## 7. Staff · pricing
+## 9. Staff · pricing
+
+The pipeline and season bands apply to all branches. Staff can read them and use the simulator; only managers can publish.
 
 ### `GET /staff/pricing/plugins`
 
@@ -2060,7 +2566,7 @@ GET /api/staff/pricing/plugins
 ```
 <!-- /ex -->
 
-### `PUT /staff/pricing/plugins`
+### `PUT /staff/pricing/plugins` · manager
 
 Body: `{ plugins: [{ id, enabled }] }` in the new order. Publishes immediately; new quotes use it. Rejects a pipeline where `base` isn't first or an enabled plug-in follows `tax`.
 
@@ -2096,7 +2602,7 @@ Content-Type: application/json
 ```
 <!-- /ex -->
 
-### `GET` / `PUT /staff/pricing/plugins/season/bands`
+### `GET /staff/pricing/plugins/season/bands` · `PUT` manager
 
 Season bands for the `season` plug-in. `start` and `end` are `MM-DD`, and a band may wrap the new year (Nov 21 – Jan 5). PUT replaces all bands; each multiplier must be 0.50–2.00 (422 keyed by band id).
 
@@ -2148,7 +2654,7 @@ GET /api/staff/pricing/plugins/season/bands
 
 ### `POST /staff/pricing/simulate`
 
-Same body as `/quotes` plus `tier`. Unlike the customer view, the staff simulator shows `skipped` lines.
+Same body as `/quotes` plus `tier`. Unlike the customer view, the staff simulator shows `skipped` lines. The UI prices from the selected branch.
 
 <!-- ex:simulate -->
 ```http
@@ -2174,7 +2680,7 @@ Content-Type: application/json
 ```json
 // 200
 {
-  "quoteId": "Q-AI414C",
+  "quoteId": "Q-RWYFQY",
   "currency": "EUR",
   "lines": [
     {
@@ -2260,26 +2766,31 @@ Content-Type: application/json
 
 ---
 
-## 8. Staff · bookings
+## 10. Staff · bookings
 
 ### `GET /staff/bookings`
 
-Today's bookings at the branch. Query: `stage` = `reserved` | `on_road` | `returned` | `closed`.
+Bookings at a branch (picked up or dropped off there). Query: `location` (✓), `stage` = `reserved` | `on_road` | `returned` | `closed`. `date` is the server's today at that branch and titles the page.
 
 <!-- ex:staff_bookings -->
 ```http
-GET /api/staff/bookings?stage=returned
+GET /api/staff/bookings?location=FRA&stage=returned
 ```
 ```json
 // 200
 {
-  "date": "2026-10-16",
+  "location": {
+    "code": "FRA",
+    "name": "Frankfurt Airport",
+    "city": "Frankfurt"
+  },
+  "date": "2026-10-07",
   "counts": {
-    "pickups": 12,
-    "on_road": 61,
-    "returns_due": 9,
+    "pickups": 2,
+    "on_road": 2,
+    "returns_due": 1,
     "to_inspect": 2,
-    "closed_week": 148
+    "closed_week": 1
   },
   "bookings": [
     {
@@ -2309,9 +2820,39 @@ GET /api/staff/bookings?stage=returned
 ```
 <!-- /ex -->
 
+### `GET /staff/bookings/{ref}`
+
+Everything the return inspection needs: the booked return time `to` (late fees count from it), `returnedAt` once the car is back, the `unit`, and the server's `now` (used as the default return time when checking a car in).
+
+<!-- ex:staff_booking -->
+```http
+GET /api/staff/bookings/RM-48011
+```
+```json
+// 200
+{
+  "ref": "RM-48011",
+  "customer": "Luis Ortega",
+  "vehicle": "BMW 5 Series · FRA-0203",
+  "unit": "FRA-0203",
+  "when": "Returned 08:40 · 10 min early",
+  "stage": "returned",
+  "addonIds": [],
+  "protectionId": "basic",
+  "total": 701.33,
+  "pickup": "FRA",
+  "dropoff": "FRA",
+  "from": "2026-10-02T08:50",
+  "to": "2026-10-07T08:50",
+  "returnedAt": "2026-10-07T08:40",
+  "now": "2026-10-07T09:30"
+}
+```
+<!-- /ex -->
+
 ### `POST /staff/bookings/{ref}/checkout`
 
-Hands over the keys: `reserved → on_road`. 409 if the booking is in any other stage.
+Hands over the keys: `reserved → on_road` (the customer sees `picked_up`). 409 if the booking is in any other stage.
 
 <!-- ex:checkout -->
 ```http
@@ -2329,6 +2870,13 @@ POST /api/staff/bookings/RM-48190/checkout
 ### `POST /staff/bookings/{ref}/inspection`
 
 **No side effects.** It prices a return, and the UI calls it on every change while staff fill the form. `newTotal` = booked total + `chargeNow`.
+
+| Body | Notes |
+|---|---|
+| `returnedAt` | Local date-time the car came back |
+| `fuelEighths` | 0–8 |
+| `odometer` | km |
+| `zones` | `[{ zone, ok }]` for Front, Driver side, Rear, Passenger side, Glass and tires, Interior |
 
 <!-- ex:inspection -->
 ```http
@@ -2395,11 +2943,44 @@ Content-Type: application/json
 
 ### `POST /staff/bookings/{ref}/close`
 
-Charges `chargeNow`, releases the hold, sets the booking to `closed`. In production this should take the inspection body and recompute, rather than trusting an earlier preview.
+Takes **the same body as `/inspection`**, prices it again on the server, charges `chargeNow`, releases the hold and sets the booking to `closed`. 409 if it's already closed.
 
 <!-- ex:close -->
 ```http
 POST /api/staff/bookings/RM-48213/close
+Content-Type: application/json
+
+{
+  "returnedAt": "2026-10-20T11:40",
+  "fuelEighths": 7,
+  "odometer": 12861,
+  "zones": [
+    {
+      "zone": "Front",
+      "ok": true
+    },
+    {
+      "zone": "Driver side",
+      "ok": true
+    },
+    {
+      "zone": "Rear",
+      "ok": true
+    },
+    {
+      "zone": "Passenger side",
+      "ok": true
+    },
+    {
+      "zone": "Glass and tires",
+      "ok": true
+    },
+    {
+      "zone": "Interior",
+      "ok": true
+    }
+  ]
+}
 ```
 ```json
 // 200
@@ -2428,8 +3009,8 @@ POST /api/staff/bookings/RM-48213/close
     "power": "hybrid",
     "efficiency": "Hybrid · 6.0 L/100 km",
     "available": 14,
-    "perDay": 60.19,
-    "rentalTotal": 240.77,
+    "perDay": 66.88,
+    "rentalTotal": 267.52,
     "oneWayFee": 0
   },
   "unit": "FRA-0142",
@@ -2447,7 +3028,7 @@ POST /api/staff/bookings/RM-48213/close
     "gps"
   ],
   "quote": {
-    "quoteId": "Q-BJU7WX",
+    "quoteId": "Q-CJ41VA",
     "currency": "EUR",
     "lines": [
       {
@@ -2573,55 +3154,59 @@ POST /api/staff/bookings/RM-48213/close
     },
     "… 3 more"
   ],
-  "pickupPoint": "Terminal shuttle, stop 4"
+  "pickupPoint": "Terminal shuttle, stop 4",
+  "daysUntilPickup": 10
 }
 ```
 <!-- /ex -->
 
 ---
 
-## 9. Not built yet: what the backend still needs
+## 11. Open questions
 
-The UI currently hardcodes a few things the API doesn't provide yet. These are **proposals**: agree on them, add them to `openapi.yaml`, and the frontend will be switched over.
+Decisions the backend team still has to make. The frontend works either way, but the contract above assumes the first option.
 
-| Proposal | Why | Frontend today |
+| Question | Assumed here | Alternative |
 |---|---|---|
-| **Auth.** `POST /auth/login`, `POST /auth/logout`, cookie session; roles `customer`, `staff`, `manager` | Every staff route and `/bookings/{ref}` need protection; unblocking needs `manager` | No sign-in; 401 isn't handled |
-| `GET /me` → `{ id, firstName, lastName, tier, cards: [{ brand, last4 }] }` | Loyalty tier and name in the header; the payment check needs a card | Header shows "Gold · Jordan"; tier text is hardcoded on Results and Review |
-| `GET /staff/me` → `{ name, initials, role, branches: Location[], branch }` | Branch switcher, staff avatar | "Frankfurt Airport" and "AK" hardcoded; fleet always asks for `FRA` |
-| `GET /staff/bookings/{ref}` | The inspection page needs the booked return time and customer | It reads the list and assumes a return at Oct 20 10:00 |
-| `POST /bookings/{ref}/license` (multipart) | The "Upload your renewed license" fix | Button does nothing yet |
-| **409 `price_changed`** on `POST /bookings` when the re-run quote differs from `quoteId`; include the new `quote` | Prices can change between Review and Reserve | Shown as a plain error |
-| Pagination: `limit`, `cursor` on `/staff/fleet` and `/staff/customers`, with `nextCursor` | A real branch has hundreds of cars | All vehicles are returned in one response |
-| Server "today" (`date` on staff responses, `Date` header) | Titles like "Bookings · Fri, Oct 16" and "in 12 days" | Uses fixed demo dates |
-| Absolute `imageUrl` (CDN) | Images shouldn't depend on the frontend's `/public` | Paths like `/cars/rav4.jpg` |
+| Session mechanism | HttpOnly cookie + CORS with credentials | Bearer token in `Authorization`; the client would need to store and send it |
+| Who verifies uploaded licenses | Automatic check returns `verified` at once | Always `pending_review`, then a staff queue |
+| Quote lifetime | A `quoteId` stays valid until the price changes | Fixed expiry (e.g. 30 min) → `price_changed` with "Your quote has expired" |
+| Payment | A card on file is enough for the €300 hold check | A real authorisation at reserve time, with 3-D Secure in the UI |
+| Customer sign-up and password reset | Not in the UI yet | Add `/auth/register`, `/auth/reset` when needed |
+| Bookings list for customers | Only by ref (`/bookings/{ref}`) | `GET /me/bookings` for a "My trips" page |
 
-## 10. Endpoint index
+## 12. Endpoint index
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/locations` | Branches |
-| GET | `/availability` | Classes and prices for a trip |
-| GET | `/catalog` | Protections, add-ons, policies |
-| POST | `/quotes` | Price one configuration |
-| POST | `/eligibility` | Four driver checks |
-| POST | `/bookings` | Reserve |
-| GET | `/bookings/{ref}` | Booking detail |
-| PATCH | `/bookings/{ref}` | Change add-ons, protection, return |
-| POST | `/bookings/{ref}/cancel` | Cancel |
-| GET | `/staff/fleet` | Fleet board |
-| POST | `/staff/fleet` | Add a car |
-| GET | `/staff/fleet/{unit}` | Vehicle detail |
-| PATCH | `/staff/fleet/{unit}/status` | Move between statuses |
-| GET | `/staff/vin/{vin}` | Decode a VIN |
-| GET | `/staff/customers` | Customers with checks |
-| POST | `/staff/customers/{id}/unblock` | Lift a block |
-| GET | `/staff/pricing/plugins` | Pricing pipeline |
-| PUT | `/staff/pricing/plugins` | Publish order and on/off |
-| GET | `/staff/pricing/plugins/season/bands` | Season bands |
-| PUT | `/staff/pricing/plugins/season/bands` | Replace season bands |
-| POST | `/staff/pricing/simulate` | Quote for any tier, with skipped lines |
-| GET | `/staff/bookings` | Today's bookings |
-| POST | `/staff/bookings/{ref}/checkout` | Hand over keys |
-| POST | `/staff/bookings/{ref}/inspection` | Price a return (no side effects) |
-| POST | `/staff/bookings/{ref}/close` | Charge, release hold, close |
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| POST | `/auth/login` | anyone | Sign in, sets the session cookie |
+| POST | `/auth/logout` | anyone | Sign out |
+| GET | `/me` | customer | Current customer, driver profile, cards |
+| GET | `/staff/me` | staff | Current staff member, role, branches |
+| GET | `/locations` | anyone | Branches |
+| GET | `/availability` | anyone | Classes and prices for a trip |
+| GET | `/catalog` | anyone | Protections, add-ons, policies |
+| POST | `/quotes` | anyone | Price one configuration |
+| POST | `/eligibility` | customer | Four driver checks |
+| POST | `/licenses` | customer | Upload a renewed license |
+| POST | `/bookings` | customer | Reserve |
+| GET | `/bookings/{ref}` | customer (own) | Booking detail |
+| PATCH | `/bookings/{ref}` | customer (own) | Change add-ons, protection, return |
+| POST | `/bookings/{ref}/cancel` | customer (own) | Cancel |
+| GET | `/staff/fleet` | staff | Fleet board, paginated |
+| POST | `/staff/fleet` | staff | Add a car |
+| GET | `/staff/fleet/{unit}` | staff | Vehicle detail |
+| PATCH | `/staff/fleet/{unit}/status` | staff | Move between statuses |
+| GET | `/staff/vin/{vin}` | staff | Decode a VIN |
+| GET | `/staff/customers` | staff | Customers with checks, paginated |
+| POST | `/staff/customers/{id}/unblock` | manager | Lift a block |
+| GET | `/staff/pricing/plugins` | staff | Pricing pipeline |
+| PUT | `/staff/pricing/plugins` | manager | Publish order and on/off |
+| GET | `/staff/pricing/plugins/season/bands` | staff | Season bands |
+| PUT | `/staff/pricing/plugins/season/bands` | manager | Replace season bands |
+| POST | `/staff/pricing/simulate` | staff | Quote for any tier, with skipped lines |
+| GET | `/staff/bookings` | staff | Bookings at a branch |
+| GET | `/staff/bookings/{ref}` | staff | One booking, with due time and server clock |
+| POST | `/staff/bookings/{ref}/checkout` | staff | Hand over keys |
+| POST | `/staff/bookings/{ref}/inspection` | staff | Price a return (no side effects) |
+| POST | `/staff/bookings/{ref}/close` | staff | Re-price, charge, release hold, close |

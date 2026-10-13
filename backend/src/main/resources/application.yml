@@ -1,0 +1,37 @@
+# Roam car rental backend. All endpoints live under /api (see docs/openapi.yaml).
+spring:
+  application:
+    name: roam-rental
+  mvc:
+    format:
+      # Query parameters such as ?from=2026-10-16T10:00
+      date-time: iso
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+server:
+  port: 8080
+  # Listen on the LAN too, so Caddy on the R4S can proxy car.tomzhu.org/api here.
+  address: 0.0.0.0
+  # Trust X-Forwarded-* from the reverse proxy (https, client IP).
+  forward-headers-strategy: framework
+  tomcat:
+    # Access log: one line per request on the console, e.g.  401 GET /api/me (3 ms).
+    # directory/prefix/suffix below send it to stdout instead of a file.
+    accesslog:
+      enabled: true
+      buffered: false
+      directory: /dev
+      prefix: stdout
+      suffix: ""
+      file-date-format: ""
+      pattern: "%s %m %U (%{ms}T ms)"
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: roam_session
+        http-only: true
+        same-site: lax
