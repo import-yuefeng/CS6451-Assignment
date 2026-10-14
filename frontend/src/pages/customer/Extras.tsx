@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Briefcase, Fuel, Plus, Users, Zap } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router'
 import { useAvailability, useCatalog, useQuote } from '../../api/hooks'
 import { PricePanel } from '../../components/PricePanel'
 import { ADDON_ICON } from '../../components/icons'
-import { Button, Chip, ChoiceCard, Img, PerDay, RadioGroup, Skeleton } from '../../components/ui'
+import { Button, Chip, ChoiceCard, Img, RadioGroup, Skeleton } from '../../components/ui'
 import { eurShort, fmtDateTime } from '../../lib/format'
-import { fadeUp, hoverLift, spring, stagger } from '../../lib/motion'
+import { fadeUp, spring, stagger } from '../../lib/motion'
 import { useDraft } from '../../state/draft'
 
 export default function ExtrasPage() {
@@ -24,29 +24,8 @@ export default function ExtrasPage() {
       <div className="stack gap-32">
         <motion.div variants={stagger()} initial="hidden" animate="show">
           <motion.h1 variants={fadeUp} className="h1">Make the car fit the trip</motion.h1>
-          <motion.p variants={fadeUp} className="lede">Protection and extras are per day. The price on the right updates as you choose, and you can still switch class.</motion.p>
+          <motion.p variants={fadeUp} className="lede">Protection and extras are per day. The price on the right updates as you choose.</motion.p>
         </motion.div>
-
-        <RadioGroup label="Car class" className="grid-3" value={draft.classId} onChange={(classId) => dispatch({ type: 'class', classId })} variants={stagger(0.05)} initial="hidden" animate="show">
-          {avail.isLoading && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} h={250} r="var(--r-tile)" />)}
-          {avail.data?.classes.filter((c) => c.available > 0).map((c) => (
-            <ChoiceCard key={c.id} value={c.id} variants={fadeUp} whileHover={hoverLift} className="zoom-on"
-              media={<div className="zoom"><Img src={c.imageUrl} alt={c.exampleModel} style={{ width: '100%', height: 150, objectFit: 'cover' }} /></div>}>
-              <div className="stack gap-4" style={{ padding: 16 }}>
-                <div className="row between baseline gap-8">
-                  <span className="name">{c.name}</span>
-                  <PerDay amount={c.perDay} />
-                </div>
-                <div className="detail">{c.exampleModel} or similar</div>
-                <div className="row gap-12 fine" style={{ marginTop: 4 }}>
-                  <span className="row gap-4"><Users size={14} />{c.seats}</span>
-                  <span className="row gap-4"><Briefcase size={14} />{c.bags}</span>
-                  <span className="row gap-4">{c.power === 'electric' ? <Zap size={14} /> : <Fuel size={14} />}{c.efficiency}</span>
-                </div>
-              </div>
-            </ChoiceCard>
-          ))}
-        </RadioGroup>
 
         <section className="stack gap-12">
           <h2 className="h2">How covered do you want to be?</h2>
@@ -84,10 +63,11 @@ export default function ExtrasPage() {
                   <Img src={chosen.imageUrl} className="thumb" />
                 </motion.div>
               </AnimatePresence>
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="name">{chosen.exampleModel}</div>
                 <div className="detail">{chosen.name} · {fmtDateTime(draft.trip.from)}</div>
               </div>
+              <Button variant="ghost" size="sm" onClick={() => nav('/cars')}>Change</Button>
             </div>
           )
         }
