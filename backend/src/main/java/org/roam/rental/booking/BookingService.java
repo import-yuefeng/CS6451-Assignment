@@ -186,7 +186,7 @@ public class BookingService {
                 c.licenseNumber(), null, c.licenseExpiry());
         Quote quote = new Quote(null, "EUR", List.of(), b.total(), eur(0), eur(300), b.pickupAt().minusHours(24));
         int daysUntilPickup = (int) Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), b.pickupAt().toLocalDate()));
-        return new Booking(b.ref(), b.status(), trip, catalogService.offer(vehicleClass, days(b)), b.unit(), driver,
+        return new Booking(b.ref(), b.status(), trip, catalogService.offer(vehicleClass, days(b), 0), b.unit(), driver,
                 b.protectionId(), b.addonIds(), quote, timeline(b), CatalogService.POLICIES,
                 "Terminal shuttle, stop 4", daysUntilPickup);
     }
