@@ -1,6 +1,9 @@
 package org.roam.rental.catalog;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
 import org.roam.rental.catalog.CatalogDtos.Catalog.Addon;
@@ -62,6 +65,34 @@ public class D1CatalogRepository implements CatalogRepository {
     public List<Addon> findAddons() {
         load();
         return addons;
+    }
+
+    @Override
+    public Map<ClassId, Integer> countAvailability(String branch, LocalDateTime from, LocalDateTime to) {
+
+        Map<ClassId, Integer> result = new LinkedHashMap<>();
+
+        List<Row> available_classes = db.query("""
+        SELECT v.class_id, COUNT(*) AS free
+        FROM vehicles v
+        WHERE v.branch_code = ?
+          AND v.status = 'available'
+          AND NOT EXISTS (
+              SELECT 1 FROM bookings b
+              WHERE b.unit = v.unit
+                AND b.status IN ('reserved', 'picked_up')
+                AND b.pickup_at < ?
+                AND b.return_at > ?
+          )
+        GROUP BY v.class_id
+        """, branch, to, from);
+
+        for (Row row : available_classes) {
+            result.put(row.enumOf("class_id", ClassId.class), row.integer("free"));
+        }
+
+        return result;
+
     }
 
     // synchronized: two requests arriving together load the data only once.

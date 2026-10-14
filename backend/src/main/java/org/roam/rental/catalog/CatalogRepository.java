@@ -1,6 +1,9 @@
 package org.roam.rental.catalog;
 
 import java.util.List;
+import java.util.Map;
+
+import java.time.LocalDateTime;
 
 import org.roam.rental.catalog.CatalogDtos.Catalog.Addon;
 import org.roam.rental.catalog.CatalogDtos.Catalog.Protection;
@@ -21,4 +24,6 @@ public interface CatalogRepository {
     List<Protection> findProtections();
 
     List<Addon> findAddons();
+
+    Map<ClassId, Integer> countAvailability(String branch, LocalDateTime from, LocalDateTime to);
 }

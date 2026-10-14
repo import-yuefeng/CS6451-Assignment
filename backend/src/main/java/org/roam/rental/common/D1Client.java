@@ -43,8 +43,8 @@ public class D1Client {
             throw new IllegalStateException("D1 query failed: " + (response == null ? "no response" : response.errors()));
         }
         List<Row> rows = new ArrayList<>();
-        for (Map<String, Object> columns : response.result().get(0).results()) {
-            rows.add(new Row(columns));
+        for (Map<String, Object> row : response.result().get(0).results()) {
+            rows.add(new Row(row));
         }
         return rows;
     }

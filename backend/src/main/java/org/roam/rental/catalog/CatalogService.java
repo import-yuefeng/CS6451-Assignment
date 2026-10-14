@@ -26,11 +26,6 @@ public class CatalogService {
             new Policy("fuel", "Fuel: full to full", "Return it full. Otherwise we refuel at €1.90 per litre."),
             new Policy("late", "Late return", "29 minutes of grace. Then €16 per hour, up to one extra day."));
 
-    // TODO: sample counts until availability counts the free cars of each class for the dates.
-    private static final Map<ClassId, Integer> SAMPLE_FREE = Map.of(
-            ClassId.COMPACT, 22, ClassId.MIDSIZE, 9, ClassId.SUV, 14,
-            ClassId.PREMIUM, 3, ClassId.MINIVAN, 0, ClassId.CONVERTIBLE, 5);
-
     private final CatalogRepository repository;
 
     public CatalogService(CatalogRepository repository) {
@@ -50,32 +45,46 @@ public class CatalogService {
      * ("Choose a pick-up location from the list."), {@code to} isn't after {@code from}
      * ("Return has to be after pick-up."), driverAge &lt; 21 ("Drivers must be 21 or older.").
      */
-    // TODO: validate the trip, count the free cars per class for the dates, and price each class for the trip. Returns fixed classes and prices.
     public AvailabilityResponse availability(TripQuery trip) {
         if (!trip.to().isAfter(trip.from())) {
             throw ApiException.invalid("Some trip details need a look.", Map.of("to", "Return has to be after pick-up."));
         }
+        if (trip.driverAge() < 21) {
+            throw ApiException.invalid("Some trip details need a look.", Map.of("age", "Customer' age is lower than 21."));
+        }
+
+        Location loc = this.repository.findLocation(trip.pickup());
+        if (loc == null) {
+            throw ApiException.invalid("Some trip details need a look.", Map.of("pickup", "The location is not exited."));
+        }
 
         long minutes = Duration.between(trip.from(), trip.to()).toMinutes();
-        int days = (int) Math.ceil(minutes / 1440);
+        int days = (int) Math.ceil(minutes / 1440.0);
 
         // the minimum rented value is 1
         if (days == 0) days = 1;
-            
+
+
         Map<String, Integer> power = new LinkedHashMap<>();
-        power.put("gas", 30);
-        power.put("hybrid", 14);
-        power.put("electric", 9);
+
+        for (VehicleClass.Power p : VehicleClass.Power.values()) {
+            power.put(p.json(), 0);
+        }
+
         Map<String, Object> facets = new LinkedHashMap<>();
-        facets.put("power", power);
-        facets.put("pickupPoint", List.of(
-                Map.of("id", "shuttle", "label", "Terminal shuttle", "count", 48),
-                Map.of("id", "walk", "label", "Walk to the lot", "count", 5)));
+
+        Map<ClassId, Integer> available_classes = this.repository.countAvailability(trip.pickup(), trip.from(), trip.to());
 
         List<VehicleClass> classes = new ArrayList<>();
         for (VehicleClassRecord vehicleClass : repository.findVehicleClasses()) {
-            classes.add(offer(vehicleClass, days));
+            int available = available_classes.getOrDefault(vehicleClass.id(), 0);
+            classes.add(offer(vehicleClass, days, available));
+            VehicleClass.Power p = vehicleClass.power();
+            power.merge(p.json(), available, Integer::sum);
         }
+
+        facets.put("power", power);
+
         return new AvailabilityResponse("EUR", trip, days, classes, facets);
     }
 
@@ -86,9 +95,9 @@ public class CatalogService {
 
     /** A class as offered for a trip of {@code days} days. */
     // TODO: perDay and rentalTotal are the base rate; run the pricing rules instead.
-    public VehicleClass offer(VehicleClassRecord c, int days) {
+    public VehicleClass offer(VehicleClassRecord c, int days, int available) {
         BigDecimal rentalTotal = c.basePerDay().multiply(BigDecimal.valueOf(days));
         return new VehicleClass(c.id(), c.name(), c.exampleModel(), c.imageUrl(), c.seats(), c.bags(), c.transmission(),
-                c.power(), c.efficiency(), SAMPLE_FREE.get(c.id()), c.basePerDay(), rentalTotal, BigDecimal.ZERO.setScale(2), null);
+                c.power(), c.efficiency(), available, c.basePerDay(), rentalTotal, BigDecimal.ZERO.setScale(2), null);
     }
 }
