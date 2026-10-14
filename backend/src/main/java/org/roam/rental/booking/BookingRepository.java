@@ -2,21 +2,13 @@ package org.roam.rental.booking;
 
 import java.util.List;
 
-import org.roam.rental.booking.BookingDtos.Booking;
-import org.roam.rental.booking.BookingDtos.StaffBookingRow;
-
 public interface BookingRepository {
 
-    List<Booking> findAll();
-
     /** The booking with this reference (e.g. "RM-48213"), or null. */
-    Booking findByRef(String ref);
+    BookingRecord findByRef(String ref);
 
-    /** The rows of the staff bookings board. */
-    List<StaffBookingRow> findStaffRows();
+    /** Bookings picked up or dropped off at a branch: reserved first, then on the road, returned, closed; each by pick-up time. */
+    List<BookingRecord> findByBranch(String branchCode);
 
-    /** One row of the staff board, or null. */
-    StaffBookingRow findStaffRow(String ref);
-
-    // TODO: add save(Booking booking) for create, cancel, checkout and close.
+    // TODO: add save(BookingRecord booking) for create, cancel, checkout and close.
 }

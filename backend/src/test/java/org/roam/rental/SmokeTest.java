@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,6 +14,9 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Smoke test: the app starts and every endpoint answers. Run with ./mvnw test.
+// Tagged "db" because it reads the real database (needs DB_URL and DB_SECRET in backend/.env).
+// CI skips it with -DexcludedGroups=db; tests of business rules need no database and run everywhere.
+@Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
 class SmokeTest {

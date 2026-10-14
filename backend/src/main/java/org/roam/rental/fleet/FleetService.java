@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import org.roam.rental.auth.SessionUser;
+import org.roam.rental.catalog.CatalogDtos.VehicleClass.Power;
 import org.roam.rental.catalog.CatalogRepository;
 import org.roam.rental.catalog.ClassId;
+import org.roam.rental.catalog.VehicleClassRecord;
 import org.roam.rental.common.ApiException;
 import org.roam.rental.fleet.FleetDtos.CreateVehicleRequest;
 import org.roam.rental.fleet.FleetDtos.FleetResponse;
@@ -30,14 +32,18 @@ public class FleetService {
     }
 
     /**
-     * Cars at one branch. 403 when {@code location} isn't one of the staff member's branches.
+     * Cars at one branch.
      * Filters: status, classId (lowercase enum names), search (unit, plate or model).
      * {@code counts} covers the whole branch and ignores filters. Default page size 50.
      */
-    // TODO: branch access check, only this branch's cars, paging. Only the status / class / search filters work (each board column asks for one status).
+    // TODO: paging. Only the status / class / search filters work (each board column asks for one status).
     public FleetResponse list(String location, String status, String classId, String search,
                               String cursor, Integer limit, SessionUser staff) {
-        List<Vehicle> all = vehicles.findAll();
+        Map<ClassId, VehicleClassRecord> classes = classes();
+        List<Vehicle> all = new ArrayList<>();
+        for (VehicleRecord record : vehicles.findByBranch(location)) {
+            all.add(toVehicle(record, classes));
+        }
 
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (VehicleStatus s : VehicleStatus.values()) {
@@ -61,13 +67,14 @@ public class FleetService {
     }
 
     /** 404 unknown unit. Includes the repair ticket while in maintenance. */
-    // TODO: VIN, home spot, service, repair ticket and history should come from real data.
+    // TODO: next service, repair ticket and history are sample values.
     public VehicleDetail detail(String unit) {
-        Vehicle vehicle = find(unit);
+        VehicleRecord record = find(unit);
         List<HistoryEntry> history = List.of(
                 new HistoryEntry("Oct 14", "Return inspection", "No issues"),
                 new HistoryEntry("Sep 28", "Service A", "Oil, filters, tire rotation"));
-        return new VehicleDetail(vehicle, "5TDYRKEC3PS100142", "Lot A · Bay 9", "Service B at 15,000 km", null, history);
+        return new VehicleDetail(toVehicle(record, classes()), record.vin(), record.homeSpot(),
+                "Service B at 15,000 km", null, history);
     }
 
     /**
@@ -77,7 +84,7 @@ public class FleetService {
      */
     // TODO: apply the rules and save the new status. Changes nothing and returns the car as it is.
     public Vehicle changeStatus(String unit, VehicleStatus status, String reason, SessionUser staff) {
-        return find(unit);
+        return toVehicle(find(unit), classes());
     }
 
     /** 422 field {@code vin}: 17 letters/digits without I, O or Q. */
@@ -90,16 +97,32 @@ public class FleetService {
      * Add a car to one of the staff member's branches.
      * 422 fields: vin format, plate empty or already used, location not one of your branches.
      */
-    // TODO: validate and save the new car. Saves nothing and returns the first sample car.
+    // TODO: validate and save the new car. Saves nothing and returns the branch's first car.
     public Vehicle add(CreateVehicleRequest request, SessionUser staff) {
-        return vehicles.findAll().get(0);
+        return toVehicle(vehicles.findByBranch(request.location()).get(0), classes());
     }
 
-    private Vehicle find(String unit) {
-        Vehicle vehicle = vehicles.findByUnit(unit);
+    private VehicleRecord find(String unit) {
+        VehicleRecord vehicle = vehicles.findByUnit(unit);
         if (vehicle == null) {
             throw ApiException.notFound("Vehicle");
         }
         return vehicle;
+    }
+
+    private Map<ClassId, VehicleClassRecord> classes() {
+        Map<ClassId, VehicleClassRecord> classes = new LinkedHashMap<>();
+        for (VehicleClassRecord c : catalog.findVehicleClasses()) {
+            classes.put(c.id(), c);
+        }
+        return classes;
+    }
+
+    /** Class name, picture and power come from the car's class. */
+    // TODO: note shows the parking spot; due-back and pick-up times will come from bookings.
+    private static Vehicle toVehicle(VehicleRecord v, Map<ClassId, VehicleClassRecord> classes) {
+        VehicleClassRecord c = classes.get(v.classId());
+        return new Vehicle(v.unit(), v.model(), v.year(), v.classId(), c.name(), v.plate(), v.status(), v.homeSpot(),
+                v.odometerKm(), c.imageUrl(), c.power() == Power.ELECTRIC);
     }
 }

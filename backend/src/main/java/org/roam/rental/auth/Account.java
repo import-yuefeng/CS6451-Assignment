@@ -1,10 +1,13 @@
 package org.roam.rental.auth;
 
-import java.util.List;
+import java.time.LocalDate;
 
-import org.roam.rental.auth.AuthDtos.Me.Card;
-import org.roam.rental.customer.CustomerDtos.Driver;
 import org.roam.rental.pricing.LoyaltyTier;
 
-public record Account(String id, String email, String password, Role role, String firstName, String lastName,
-                      LoyaltyTier tier, Driver driver, List<Card> cards, List<String> branches) {}
+/**
+ * Someone who can sign in: a row of {@code users} plus, for customers, their {@code customers} row.
+ * The customer fields (tier to cardOnFile) are null for staff.
+ */
+public record Account(String id, String email, String passwordHash, Role role, String firstName, String lastName,
+                      LoyaltyTier tier, LocalDate dateOfBirth, String phone, String licenseNumber,
+                      String licenseExpiry, Boolean cardOnFile) {}

@@ -2,14 +2,13 @@ package org.roam.rental.fleet;
 
 import java.util.List;
 
-import org.roam.rental.fleet.FleetDtos.Vehicle;
-
 public interface VehicleRepository {
 
-    List<Vehicle> findAll();
+    /** Every car of one branch, by unit number. */
+    List<VehicleRecord> findByBranch(String branchCode);
 
     /** The car with this unit number (e.g. "FRA-0142"), or null. */
-    Vehicle findByUnit(String unit);
+    VehicleRecord findByUnit(String unit);
 
-    // TODO: add save(Vehicle vehicle) for new cars and status changes.
+    // TODO: add save(VehicleRecord vehicle) for new cars and status changes.
 }

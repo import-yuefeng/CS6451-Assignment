@@ -1,20 +1,35 @@
 package org.roam.rental.catalog;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.roam.rental.catalog.CatalogDtos.AvailabilityResponse;
 import org.roam.rental.catalog.CatalogDtos.Catalog;
+import org.roam.rental.catalog.CatalogDtos.Catalog.Policy;
 import org.roam.rental.catalog.CatalogDtos.Location;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
+import org.roam.rental.catalog.CatalogDtos.VehicleClass;
 import org.roam.rental.common.ApiException;
 import org.springframework.stereotype.Service;
 
 /** What can be rented where. Public; the caller may be signed out. */
 @Service
 public class CatalogService {
+
+    /** Rental policies are fixed text, shown on the catalog and on every booking. */
+    public static final List<Policy> POLICIES = List.of(
+            new Policy("cancel", "Free cancellation", "Until 24 hours before pick-up. After that we charge one day."),
+            new Policy("fuel", "Fuel: full to full", "Return it full. Otherwise we refuel at €1.90 per litre."),
+            new Policy("late", "Late return", "29 minutes of grace. Then €16 per hour, up to one extra day."));
+
+    // TODO: sample counts until availability counts the free cars of each class for the dates.
+    private static final Map<ClassId, Integer> SAMPLE_FREE = Map.of(
+            ClassId.COMPACT, 22, ClassId.MIDSIZE, 9, ClassId.SUV, 14,
+            ClassId.PREMIUM, 3, ClassId.MINIVAN, 0, ClassId.CONVERTIBLE, 5);
 
     private final CatalogRepository repository;
 
@@ -57,11 +72,23 @@ public class CatalogService {
                 Map.of("id", "shuttle", "label", "Terminal shuttle", "count", 48),
                 Map.of("id", "walk", "label", "Walk to the lot", "count", 5)));
 
-        return new AvailabilityResponse("EUR", trip, days, repository.findVehicleClasses(), facets);
+        List<VehicleClass> classes = new ArrayList<>();
+        for (VehicleClassRecord vehicleClass : repository.findVehicleClasses()) {
+            classes.add(offer(vehicleClass, days));
+        }
+        return new AvailabilityResponse("EUR", trip, days, classes, facets);
     }
 
     /** Protection tiers, add-ons and rental policies. */
     public Catalog catalog() {
-        return new Catalog(repository.findProtections(), repository.findAddons(), repository.findPolicies());
+        return new Catalog(repository.findProtections(), repository.findAddons(), POLICIES);
+    }
+
+    /** A class as offered for a trip of {@code days} days. */
+    // TODO: perDay and rentalTotal are the base rate; run the pricing rules instead.
+    public VehicleClass offer(VehicleClassRecord c, int days) {
+        BigDecimal rentalTotal = c.basePerDay().multiply(BigDecimal.valueOf(days));
+        return new VehicleClass(c.id(), c.name(), c.exampleModel(), c.imageUrl(), c.seats(), c.bags(), c.transmission(),
+                c.power(), c.efficiency(), SAMPLE_FREE.get(c.id()), c.basePerDay(), rentalTotal, BigDecimal.ZERO.setScale(2), null);
     }
 }

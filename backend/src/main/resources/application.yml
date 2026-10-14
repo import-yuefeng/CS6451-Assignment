@@ -2,6 +2,10 @@
 spring:
   application:
     name: roam-rental
+  config:
+    # backend/.env holds DB_URL and DB_SECRET on your machine; it is never committed.
+    # In CI they come from environment variables instead.
+    import: optional:file:.env[.properties]
   mvc:
     format:
       # Query parameters such as ?from=2026-10-16T10:00
@@ -35,3 +39,8 @@ server:
         name: roam_session
         http-only: true
         same-site: lax
+
+# The database: Cloudflare D1 behind our Worker (see common/D1Client and worker/).
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}

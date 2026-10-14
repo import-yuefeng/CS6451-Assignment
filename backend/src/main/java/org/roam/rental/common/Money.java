@@ -11,4 +11,9 @@ public final class Money {
     public static BigDecimal eur(double amount) {
         return BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
     }
+
+    /** The database stores whole cents: 32558 -> 325.58. */
+    public static BigDecimal cents(long cents) {
+        return BigDecimal.valueOf(cents, 2);
+    }
 }

@@ -1,0 +1,58 @@
+package org.roam.rental.booking;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.roam.rental.catalog.ClassId;
+import org.roam.rental.common.D1Client;
+import org.roam.rental.common.Row;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class D1BookingRepository implements BookingRepository {
+
+    // group_concat joins a booking's add-on ids into one 'gps,child_seat' column.
+    private static final String SELECT = """
+            SELECT b.ref, b.customer_id, u.first_name || ' ' || u.last_name AS customer_name,
+                   b.class_id, b.unit, v.model AS vehicle_model, b.pickup_branch, b.dropoff_branch,
+                   b.pickup_at, b.return_at, b.protection_id, b.status, b.total, b.returned_at, b.extra_charge,
+                   (SELECT group_concat(a.addon_id) FROM booking_addons a WHERE a.booking_ref = b.ref) AS addon_ids
+            FROM bookings b
+            JOIN users u ON u.id = b.customer_id
+            JOIN vehicles v ON v.unit = b.unit
+            """;
+
+    private final D1Client db;
+
+    public D1BookingRepository(D1Client db) {
+        this.db = db;
+    }
+
+    @Override
+    public BookingRecord findByRef(String ref) {
+        Row row = db.queryOne(SELECT + "WHERE b.ref = ?", ref);
+        return row == null ? null : toBooking(row);
+    }
+
+    @Override
+    public List<BookingRecord> findByBranch(String branchCode) {
+        List<BookingRecord> bookings = new ArrayList<>();
+        String where = """
+                WHERE b.pickup_branch = ? OR b.dropoff_branch = ?
+                ORDER BY CASE b.status WHEN 'reserved' THEN 1 WHEN 'picked_up' THEN 2 WHEN 'returned' THEN 3 ELSE 4 END,
+                         b.pickup_at
+                """;
+        for (Row row : db.query(SELECT + where, branchCode, branchCode)) {
+            bookings.add(toBooking(row));
+        }
+        return bookings;
+    }
+
+    private static BookingRecord toBooking(Row row) {
+        return new BookingRecord(row.text("ref"), row.text("customer_id"), row.text("customer_name"),
+                row.enumOf("class_id", ClassId.class), row.text("unit"), row.text("vehicle_model"),
+                row.text("pickup_branch"), row.text("dropoff_branch"), row.time("pickup_at"), row.time("return_at"),
+                row.text("protection_id"), row.enumOf("status", BookingStatus.class), row.money("total"),
+                row.time("returned_at"), row.money("extra_charge"), row.list("addon_ids"));
+    }
+}

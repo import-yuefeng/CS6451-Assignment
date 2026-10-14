@@ -1,11 +1,16 @@
 package org.roam.rental.customer;
 
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.common.ApiException;
 import org.roam.rental.customer.CustomerDtos.Customer;
+import org.roam.rental.customer.CustomerDtos.Customer.Checks;
+import org.roam.rental.customer.CustomerDtos.Customer.CustomerCheck;
 import org.roam.rental.customer.CustomerDtos.CustomersResponse;
 import org.roam.rental.customer.CustomerDtos.Driver;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
@@ -55,9 +60,12 @@ public class CustomerService {
     }
 
     /** Staff list with each customer's four check results; search matches the name. Default page size 25. */
-    // TODO: search and paging (cursor / limit). Returns every sample customer.
+    // TODO: search and paging (cursor / limit). Returns every customer.
     public CustomersResponse list(String search, String cursor, Integer limit) {
-        List<Customer> all = repository.findAll();
+        List<Customer> all = new ArrayList<>();
+        for (CustomerRecord record : repository.findAll()) {
+            all.add(toCustomer(record));
+        }
         return new CustomersResponse(all, null, all.size());
     }
 
@@ -67,10 +75,23 @@ public class CustomerService {
      */
     // TODO: validate the note and lift the block. Only finds the customer and returns them unchanged.
     public Customer unblock(String customerId, String note, SessionUser manager) {
-        Customer customer = repository.findById(customerId);
+        CustomerRecord customer = repository.findById(customerId);
         if (customer == null) {
             throw ApiException.notFound("Customer");
         }
-        return customer;
+        return toCustomer(customer);
+    }
+
+    // TODO: the four checks are placeholders: licence and age always pass; history and payment
+    // only show the stored flags. Replace them with the real eligibility checks.
+    private static Customer toCustomer(CustomerRecord c) {
+        int age = Period.between(c.dateOfBirth(), LocalDate.now()).getYears();
+        Checks checks = new Checks(
+                new CustomerCheck(CheckStatus.PASS, "to " + c.licenseExpiry()),
+                new CustomerCheck(CheckStatus.PASS, String.valueOf(age)),
+                c.blocked() ? new CustomerCheck(CheckStatus.FAIL, "Blocked") : new CustomerCheck(CheckStatus.PASS, "Clear"),
+                c.cardOnFile() ? new CustomerCheck(CheckStatus.PASS, "Card on file") : new CustomerCheck(CheckStatus.FAIL, "No card"));
+        return new Customer(c.id(), c.firstName() + " " + c.lastName(), c.tier(), c.since(), c.rentals(), checks,
+                c.blocked() ? "blocked" : "eligible", c.blockReason(), List.of());
     }
 }
