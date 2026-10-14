@@ -2,3 +2,5 @@
 backend-zh/
 backend-reference/
 .vite/
+.env
+.env.*
