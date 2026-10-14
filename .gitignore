@@ -5,3 +5,4 @@ backend-reference/
 .env
 .env.*
 .wrangler/
+worker/
