@@ -4,3 +4,4 @@ backend-reference/
 .vite/
 .env
 .env.*
+.wrangler/
