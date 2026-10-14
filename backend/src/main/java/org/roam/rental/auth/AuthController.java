@@ -33,8 +33,6 @@ public class AuthController {
         request.changeSessionId();
         session.setAttribute(SessionUser.SESSION_KEY, user);
 
-        System.out.println("/api/auth/login/, user: " + user);
-
         return new LoginResponse(user.role());
     }
 
