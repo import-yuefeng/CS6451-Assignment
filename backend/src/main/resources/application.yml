@@ -1,5 +1,8 @@
 # Roam car rental backend. All endpoints live under /api (see docs/openapi.yaml).
 spring:
+  threads:
+    virtual:
+      enabled: true
   application:
     name: roam-rental
   config:
