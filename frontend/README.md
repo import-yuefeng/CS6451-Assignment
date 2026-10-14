@@ -6,25 +6,23 @@ The frontend holds **no business rules**. Availability, prices, eligibility and 
 
 ## Run it
 
+The frontend has no data of its own, so start the backend first:
+
+```bash
+cd backend && ./mvnw spring-boot:run     # http://localhost:8080/api
+```
+
 ```bash
 cd frontend
 npm install
-npm run dev          # http://localhost:5173, served by the mock backend
+npm run dev          # http://localhost:5173
 ```
 
-`VITE_USE_MOCKS=true` (in `.env.development`) makes `src/mocks` answer every `/api/*` call, so the whole app works before the backend exists.
+Vite proxies `/api` to `http://localhost:8080`; set `API_PROXY_TARGET` to point it somewhere else. For a production build, set `VITE_API_BASE_URL` if the API lives on another origin. Sample accounts are listed in [`backend/README.md`](../backend/README.md).
 
 ### Demo site
 
-https://car.tomzhu.org (Caddy on the home R4S, files in `/srv/car`) runs against the Spring Boot backend in [`backend/`](../backend/README.md): Caddy proxies `/api` to it. Publish with `npm run deploy:live`. `npm run deploy:demo` publishes the mock-only build instead (data lives in each visitor's browser and resets on reload).
-
-### Against the real backend
-
-```bash
-VITE_USE_MOCKS=false API_PROXY_TARGET=http://localhost:8080 npm run dev
-```
-
-Vite proxies `/api` to `API_PROXY_TARGET`. For a production build, set `VITE_API_BASE_URL` if the API lives on another origin.
+https://car.tomzhu.org (Caddy on the home R4S, files in `/srv/car`) runs against the Spring Boot backend in [`backend/`](../backend/README.md): Caddy proxies `/api` to it. Publish with `npm run deploy`.
 
 ## Documentation
 
@@ -34,9 +32,9 @@ Vite proxies `/api` to `API_PROXY_TARGET`. For a production build, set `VITE_API
 
 ## For the backend team
 
-- **Backend:** Spring Boot skeleton in [`backend/`](../backend/README.md). Controllers, DTOs, errors and auth are done; business logic goes behind the service interfaces, which currently answer from mocks.
+- **Backend:** Spring Boot skeleton in [`backend/`](../backend/README.md). Controllers, DTOs, errors and auth are done; business logic goes behind the services, which currently answer with fixed sample data.
 - **Contract:** `docs/openapi.yaml`. TypeScript mirror: `src/api/types.ts`.
-- **Reference behaviour:** `src/mocks/handlers.ts` and `src/mocks/pricing.ts` implement every endpoint, including the pricing plug-in pipeline, the four eligibility checks, late and refuel fees, and 422/409 errors. Match their responses and the UI just works.
+- **Reference behaviour:** [docs/API.md](../docs/API.md) describes every endpoint, including the pricing plug-in pipeline, the four eligibility checks, late and refuel fees, and 422/409 errors; [docs/api-examples.json](../docs/api-examples.json) has recorded responses. Match them and the UI just works.
 - **Money:** always **EUR**, numbers with 2 decimals, and responses say `currency: "EUR"`.
 - **Errors:** `{ "error": { "code", "message", "fields": { "<field>": "<message for the customer>" } } }`. Use 422 for validation and 409 for business conflicts.
 - **Quote lines** are shown to customers word for word, so write them in plain language (e.g. "You’re Gold, so you save 10%").
@@ -46,20 +44,19 @@ Vite proxies `/api` to `API_PROXY_TARGET`. For a production build, set `VITE_API
 ```
 src/
   api/          client (fetch + ApiError), endpoints, react-query hooks, types
-  mocks/        MSW handlers + seed data + mock pricing engine (dev only)
-  components/   Button, Field, Sheet, Timeline, CheckRow, PricePanel, AnimatedMoney…
+  components/   Button, Field, ChoiceCard, Segmented, Chip, Sheet, Timeline, PricePanel, AnimatedMoney…
   pages/customer  Search, Results, Extras, Driver, Review, Booking
   pages/staff     Fleet (drag board), Vehicle, Customers, Pricing, Bookings, Inspection
-  lib/motion.ts   spring presets used everywhere
+  lib/motion.ts   spring presets and shared transitions used everywhere
   state/draft.tsx the in-progress booking (sessionStorage)
 ```
 
 ## Motion
 
-Built with [Motion](https://motion.dev). Springs are critically damped by default (`bounce: 0`). Bounce is used only after a gesture that carried momentum (dragging a car, a check result landing).
+Built with [Motion](https://motion.dev). Springs are critically damped by default (`bounce: 0`). The one bounce (`springPop`) is kept for the moment something is confirmed: a tick, a check result landing, a status tag changing.
 
 - Booking steps slide forward or back in the direction you're going.
-- Selections (car class, protection, tabs, nav) move a shared highlight with `layoutId`.
+- Pill groups (stepper, nav, tabs, seat filter) move a shared thumb with `layoutId`. Selectable cards change colour in place and never change size.
 - The price breakdown animates each line in and out, and the total counts to the new value.
 - Eligibility checks spin and then land one by one. A failure switches the page to "how to fix it".
 - Fleet cards can be dragged between status columns. The move is optimistic and rolls back if the server refuses it.

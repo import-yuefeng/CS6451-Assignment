@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// With VITE_USE_MOCKS=false in dev, /api is proxied to the backend team's server.
+// In dev, /api is proxied to the Spring Boot backend (cd ../backend && ./mvnw spring-boot:run).
 export default defineConfig({
   plugins: [react()],
   server: {

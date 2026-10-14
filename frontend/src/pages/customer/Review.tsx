@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Clock, Fuel, Gauge, Route, ShieldCheck, TriangleAlert, Users } from 'lucide-react'
+import { ArrowRight, Clock, Fuel, Gauge, Info, Route, ShieldCheck, TriangleAlert, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { ApiError } from '../../api/client'
@@ -8,9 +8,9 @@ import { createBooking } from '../../api/endpoints'
 import { qk, useAvailability, useCatalog, useLocations, useQuote } from '../../api/hooks'
 import type { Quote } from '../../api/types'
 import { PricePanel } from '../../components/PricePanel'
-import { AnimatedMoney, Button, Notice, PriceLines, Sheet } from '../../components/ui'
-import { eur, fmtDateTime, daysBetween } from '../../lib/format'
-import { fadeUp, spring, stagger } from '../../lib/motion'
+import { AnimatedMoney, Button, IconTile, Img, Notice, PriceLines, Sheet, Skeleton } from '../../components/ui'
+import { eur, fmtDateTime } from '../../lib/format'
+import { collapse, fadeUp, stagger } from '../../lib/motion'
 import { useDraft } from '../../state/draft'
 import { tierName, useMe, useSignInPrompt } from '../../state/session'
 
@@ -58,40 +58,40 @@ export default function ReviewPage() {
   const prot = catalog.data?.protections.find((p) => p.id === draft.protectionId)
   const extras = catalog.data?.addons.filter((a) => draft.addonIds.includes(a.id)).map((a) => a.name) ?? []
   const place = (code: string) => locations.data?.find((l) => l.code === code)?.name ?? code
-  const n = daysBetween(draft.trip.from, draft.trip.to)
+  const days = avail.data?.days
 
   return (
     <div className="page split">
       <div className="stack gap-24">
         <h1 className="h1">Check everything, then reserve</h1>
-        <motion.div className="card" style={{ padding: 28 }} variants={stagger(0.06, 0.05)} initial="hidden" animate="show">
-          <motion.div variants={fadeUp} className="row gap-20 divider" style={{ paddingBottom: 20 }}>
-            {c && <img src={c.imageUrl} alt={c.exampleModel} style={{ width: 200, height: 124, objectFit: 'cover', borderRadius: 14 }} />}
-            <div>
-              <div style={{ fontFamily: 'var(--display)', fontSize: 28, fontWeight: 800, letterSpacing: '-0.02em' }}>{c?.exampleModel ?? '…'}</div>
-              <div className="ink2" style={{ fontSize: 15, marginTop: 4 }}>{c && `${c.name} or similar · ${c.seats} seats · ${c.bags} bags · ${c.efficiency}`}</div>
+        <motion.div className="card" variants={stagger(0.05)} initial="hidden" animate="show">
+          <motion.div variants={fadeUp} className="row wrap gap-20 divider" style={{ paddingBottom: 20 }}>
+            {c ? <Img src={c.imageUrl} alt={c.exampleModel} style={{ width: 200, height: 124, objectFit: 'cover', borderRadius: 'var(--r-field)' }} /> : <Skeleton w={200} h={124} r="var(--r-field)" />}
+            <div style={{ minWidth: 0 }}>
+              <div className="name-lg">{c?.exampleModel ?? '…'}</div>
+              <div className="body" style={{ marginTop: 4 }}>{c && `${c.name} or similar · ${c.seats} seats · ${c.bags} bags · ${c.efficiency}`}</div>
             </div>
           </motion.div>
-          <Section title="Trip" icon={<Route size={20} />} to="/">
+          <Section title="Trip" icon={<Route size={18} />} to="/">
             Pick up at <strong>{place(draft.trip.pickup)}</strong> on {fmtDateTime(draft.trip.from)}
             <br />
-            Return to <strong>{place(draft.trip.dropoff)}</strong> on {fmtDateTime(draft.trip.to)} · {n} days
+            Return to <strong>{place(draft.trip.dropoff)}</strong> on {fmtDateTime(draft.trip.to)}{days ? ` · ${days} ${days === 1 ? 'day' : 'days'}` : ''}
           </Section>
-          <Section title="Driver" icon={<Users size={20} />} to="/book/driver">
+          <Section title="Driver" icon={<Users size={18} />} to="/book/driver">
             {draft.driver.firstName} {draft.driver.lastName} · license checked{me ? ` · ${tierName(me.tier)} member` : ''}
           </Section>
-          <Section title="Protection and extras" icon={<ShieldCheck size={20} />} to="/book/extras">
+          <Section title="Protection and extras" icon={<ShieldCheck size={18} />} to="/book/extras">
             {[prot?.name, ...extras].filter(Boolean).join(' · ')}
           </Section>
-          <motion.div variants={fadeUp} style={{ paddingTop: 20 }}>
+          <motion.div variants={fadeUp} className="stack gap-8" style={{ paddingTop: 20 }}>
             <h2 className="h3">Before you go</h2>
-            <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
+            <ul className="list">
               {catalog.data?.policies.map((p) => (
-                <li key={p.id} className="row gap-12 divider" style={{ padding: '12px 0', alignItems: 'flex-start' }}>
-                  <span style={{ color: 'var(--accent)', marginTop: 2 }}>{POLICY_ICON[p.id]}</span>
+                <li key={p.id} className="row gap-12 top">
+                  <span style={{ color: 'var(--accent)', marginTop: 2 }}>{POLICY_ICON[p.id] ?? <Info size={18} />}</span>
                   <div>
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>{p.title}</div>
-                    <div className="ink2" style={{ fontSize: 14, lineHeight: 1.45, marginTop: 2 }}>{p.body}</div>
+                    <div className="title">{p.title}</div>
+                    <div className="detail">{p.body}</div>
                   </div>
                 </li>
               ))}
@@ -105,11 +105,11 @@ export default function ReviewPage() {
         fetching={quote.isFetching}
         footer={
           <div className="stack gap-12">
-            <label className="check" style={{ lineHeight: 1.45, color: 'var(--ink-2)', alignItems: 'flex-start' }}>
-              <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setTermsError('') }} style={{ width: 20, height: 20, marginTop: 1 }} aria-invalid={!!termsError} />
+            <label className="check top ink2">
+              <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setTermsError('') }} style={{ marginTop: 2 }} aria-invalid={!!termsError} />
               <span>I’ve read the <a href="#terms">rental terms</a> and the policies on this page.</span>
             </label>
-            <AnimatePresence>{termsError && <motion.span className="field-error" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring}>{termsError}</motion.span>}</AnimatePresence>
+            <AnimatePresence>{termsError && <motion.span className="field-error" {...collapse}>{termsError}</motion.span>}</AnimatePresence>
             {reserve.error && !(reserve.error instanceof ApiError && (reserve.error.fields.acceptedTerms || reserve.error.code === 'price_changed')) && <Notice tone="red">{(reserve.error as Error).message}</Notice>}
             <Button size="lg" full loading={reserve.isPending} disabled={!quote.data} onClick={onReserve}>
               {quote.data ? `Reserve for ${eur(quote.data.total)}` : 'Reserve'}
@@ -122,13 +122,13 @@ export default function ReviewPage() {
         footer={<><Button variant="secondary" onClick={() => { setPriceChange(null); nav('/book/extras') }}>Change extras</Button><div className="grow"><Button full loading={reserve.isPending} trail={<ArrowRight size={16} />} onClick={() => priceChange && reserve.mutate(priceChange.to.quoteId, { onSettled: () => setPriceChange(null) })}>Reserve for {priceChange ? eur(priceChange.to.total) : ''}</Button></div></>}>
         {priceChange && (
           <>
-            <p className="ink2" style={{ margin: 0, lineHeight: 1.5 }}>{(reserve.error as Error | null)?.message ?? 'Prices moved since you looked.'} Nothing has been booked yet.</p>
-            <div className="card stack gap-8" style={{ padding: 18 }}>
-              <div className="row between" style={{ alignItems: 'baseline' }}>
-                <span className="muted" style={{ textDecoration: 'line-through' }}>{eur(priceChange.from.total)}</span>
-                <AnimatedMoney value={priceChange.to.total} className="total-amt" style={{ fontSize: 30 }} />
-              </div>
+            <p className="body">{(reserve.error as Error | null)?.message ?? 'Prices moved since you looked.'} Nothing has been booked yet.</p>
+            <div className="card">
               <PriceLines lines={priceChange.to.lines.filter((l) => l.kind !== 'skipped')} />
+              <div className="total-row">
+                <span className="muted tab" style={{ textDecoration: 'line-through' }}>{eur(priceChange.from.total)}</span>
+                <AnimatedMoney value={priceChange.to.total} className="total-amt" />
+              </div>
             </div>
           </>
         )}
@@ -139,13 +139,13 @@ export default function ReviewPage() {
 
 function Section({ title, icon, to, children }: { title: string; icon: ReactNode; to: string; children: ReactNode }) {
   return (
-    <motion.section variants={fadeUp} className="divider" style={{ display: 'grid', gridTemplateColumns: '44px minmax(0,1fr) auto', gap: 16, alignItems: 'start', padding: '20px 0' }}>
-      <span className="inset" style={{ display: 'grid', placeItems: 'center', width: 44, height: 44, borderRadius: 12, color: 'var(--ink-2)' }}>{icon}</span>
+    <motion.section variants={fadeUp} className="divider" style={{ display: 'grid', gridTemplateColumns: '40px minmax(0,1fr) auto', gap: 16, alignItems: 'start', padding: '20px 0' }}>
+      <IconTile>{icon}</IconTile>
       <div>
         <div className="cap">{title}</div>
-        <div style={{ marginTop: 6, fontSize: 16, lineHeight: 1.5 }}>{children}</div>
+        <div style={{ marginTop: 4, fontSize: 15, lineHeight: 1.5 }}>{children}</div>
       </div>
-      <Link to={to} style={{ fontSize: 14, fontWeight: 700 }}>Edit</Link>
+      <Link to={to} className="link">Edit</Link>
     </motion.section>
   )
 }

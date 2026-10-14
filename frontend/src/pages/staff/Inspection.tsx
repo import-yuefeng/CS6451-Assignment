@@ -7,9 +7,9 @@ import { closeBooking, getStaffBooking, getVehicle, inspectReturn } from '../../
 import { qk } from '../../api/hooks'
 import type { InspectionRequest, InspectionResult } from '../../api/types'
 import { useToast } from '../../components/toast'
-import { AnimatedMoney, Button, Notice, Skeleton, Tag } from '../../components/ui'
-import { eur, signed } from '../../lib/format'
-import { spring, springFast } from '../../lib/motion'
+import { Button, MoneyRow, Notice, RadioGroup, Skeleton, SkeletonRows, Tag, TotalRow, useSetRadio } from '../../components/ui'
+import { eur, fmtDateTime, signed } from '../../lib/format'
+import { springFast, swap } from '../../lib/motion'
 
 const ZONES = ['Front', 'Driver side', 'Rear', 'Passenger side', 'Glass and tires', 'Interior']
 
@@ -61,109 +61,105 @@ export default function InspectionPage() {
   const late = b && returnedAt ? Math.round((Date.parse(returnedAt) - Date.parse(b.to)) / 60000) : 0
 
   return (
-    <div className="page stack gap-20" style={{ paddingTop: 8 }}>
-      <nav className="row gap-8" style={{ fontSize: 14, fontWeight: 600 }} aria-label="Breadcrumb">
-        <Link to="/staff/bookings" style={{ textDecoration: 'none' }}>Bookings</Link>
+    <div className="page stack gap-20">
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link to="/staff/bookings" className="link">Bookings</Link>
         <ChevronRight size={14} color="var(--ink-3)" />
         <span className="ink2">{ref}</span>
       </nav>
-      <div className="row between wrap gap-16" style={{ alignItems: 'flex-end' }}>
+      <div className="page-head">
         <div>
           <h1 className="h1">Return inspection</h1>
-          <p className="lede">{b ? `${b.customer} · ${b.vehicle} · due back ${new Date(b.to).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : <Skeleton w={320} />}</p>
+          <div className="lede">{b ? `${b.customer} · ${b.vehicle} · due back ${fmtDateTime(b.to)}` : <Skeleton w={320} h={24} />}</div>
         </div>
         {b && <Tag tone={b.stage === 'returned' ? 'gold' : b.stage === 'closed' ? 'green' : 'neutral'}>{b.stage === 'returned' ? 'Returned · to inspect' : b.stage === 'on_road' ? 'Checking in' : b.stage === 'closed' ? 'Closed' : 'Reserved'}</Tag>}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 420px', gap: 20, alignItems: 'start' }}>
+      <div className="split split-tight">
         <div className="stack gap-20">
           <div className="grid-3">
-            <div className="card" style={{ padding: 20 }}>
+            <div className="card stack gap-8">
               <label className="cap" htmlFor="ret">Returned</label>
-              <input id="ret" type="datetime-local" value={returnedAt} onChange={(e) => setReturnedAt(e.target.value)} style={{ display: 'block', marginTop: 8, border: 0, background: 'transparent', fontFamily: 'var(--display)', fontSize: 20, fontWeight: 800, width: '100%' }} />
+              <input id="ret" type="datetime-local" value={returnedAt} onChange={(e) => setReturnedAt(e.target.value)} className="plain-input tab" />
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={late > 29 ? 'late' : 'ok'} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={springFast} style={{ fontSize: 13, fontWeight: 600, color: late > 29 ? 'var(--danger)' : 'var(--accent)' }}>
+                <motion.div key={late > 29 ? 'late' : 'ok'} {...swap} className="detail" style={{ fontWeight: 600, color: late > 29 ? 'var(--danger)' : 'var(--accent)' }}>
                   {late > 29 ? `${Math.floor(late / 60)} h ${late % 60} min after ${b!.to.slice(11, 16)}` : late > 0 ? 'Inside the 29-min grace' : 'On time'}
                 </motion.div>
               </AnimatePresence>
             </div>
-            <div className="card" style={{ padding: 20 }}>
+            <div className="card stack gap-8">
               <div className="cap">Fuel</div>
-              <div className="row gap-4" style={{ marginTop: 14 }} role="radiogroup" aria-label="Fuel level in eighths">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <motion.button key={i} role="radio" aria-checked={fuel === i + 1} aria-label={`${i + 1}/8`} onClick={() => setFuel(i + 1)} whileTap={{ scaleY: 0.8 }}
-                    animate={{ backgroundColor: i < fuel ? 'var(--accent)' : 'var(--line)' }} transition={{ ...springFast, delay: Math.abs(i - fuel) * 0.02 }}
-                    style={{ flex: 1, height: 16, borderRadius: 4, border: 0, cursor: 'pointer', padding: 0 }} />
-                ))}
-              </div>
-              <div className="ink2" style={{ fontSize: 13, marginTop: 10 }}>{fuel}/8 {fuel < 8 ? `· about ${(8 - fuel) * 7} L short` : '· full'}</div>
+              {/* Same 26px line as the two inputs beside it, so the three captions below line up. */}
+              <RadioGroup label="Fuel level in eighths" className="row gap-4" style={{ height: 26 }} value={fuel} onChange={setFuel}>
+                {Array.from({ length: 8 }, (_, i) => <FuelBar key={i} n={i + 1} level={fuel} />)}
+              </RadioGroup>
+              <div className="detail">{fuel}/8 {fuel < 8 ? `· about ${(8 - fuel) * 7} L short` : '· full'}</div>
             </div>
-            <div className="card" style={{ padding: 20 }}>
+            <div className="card stack gap-8">
               <label className="cap" htmlFor="odo">Odometer (km)</label>
-              <input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value.replace(/\D/g, ''))} className="tab" style={{ display: 'block', marginTop: 8, border: 0, background: 'transparent', fontFamily: 'var(--display)', fontSize: 30, fontWeight: 800, width: '100%' }} />
-              <div className="ink2" style={{ fontSize: 13 }}>Unlimited kilometres</div>
+              <input id="odo" inputMode="numeric" value={odo} onChange={(e) => setOdo(e.target.value.replace(/\D/g, ''))} className="plain-input tab" />
+              <div className="detail">Unlimited kilometres</div>
             </div>
           </div>
 
-          <div className="card">
-            <div className="row between">
-              <h2 className="h2" style={{ fontSize: 20 }}>Walk-around</h2>
-              <span className="muted small">Untick a zone to report new damage</span>
+          <div className="card stack gap-16">
+            <div className="row between wrap gap-8">
+              <h2 className="h2">Walk-around</h2>
+              <span className="detail muted">Untick a zone to report new damage</span>
             </div>
-            <div className="grid-2" style={{ marginTop: 14 }}>
+            <div className="grid-2">
               {ZONES.map((z) => {
                 const ok = zones[z]
                 return (
-                  <motion.label key={z} className="check" animate={{ borderColor: ok ? 'var(--line)' : 'var(--danger)', backgroundColor: ok ? 'var(--surface)' : 'var(--danger-bg)' }} transition={springFast}
-                    style={{ padding: '12px 14px', borderRadius: 12, border: '1.5px solid', fontSize: 14 }}>
+                  <label key={z} className="choice check" data-tone={ok ? undefined : 'danger'} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <input type="checkbox" checked={ok} onChange={() => setZones((s) => ({ ...s, [z]: !s[z] }))} />
-                    <span style={{ fontWeight: 700 }}>{z}</span>
+                    <span className="title" style={{ fontSize: 14 }}>{z}</span>
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.span key={String(ok)} initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={springFast} className="row gap-6" style={{ marginLeft: 'auto', color: ok ? 'var(--ink-3)' : 'var(--danger)', fontWeight: ok ? 400 : 600 }}>
+                      <motion.span key={String(ok)} initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} transition={springFast} className="row gap-8" style={{ marginLeft: 'auto', color: ok ? 'var(--ink-3)' : 'var(--danger)', fontWeight: ok ? 400 : 600 }}>
                         {ok ? (z === 'Interior' ? 'Clean' : 'No new damage') : <><TriangleAlert size={14} />New damage</>}
                       </motion.span>
                     </AnimatePresence>
-                  </motion.label>
+                  </label>
                 )
               })}
             </div>
           </div>
         </div>
 
-        <aside className="card sticky">
-          <h2 className="h2">Final bill</h2>
-          <div style={{ marginTop: 8 }}>
+        <aside className="card sticky stack gap-8">
+          <h2 className="h3">Final bill</h2>
+          <div>
             {base !== undefined && <div className="money-row"><div>Booked total<div className="sub">Paid at pick-up</div></div><span className="amt">{eur(base)}</span></div>}
             <AnimatePresence initial={false}>
               {bill?.lines.map((l) => (
-                <motion.div key={l.label} layout="position" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring} style={{ overflow: 'hidden' }}>
-                  <div className="money-row">
-                    <div>{l.label}<div className="sub">{l.detail}</div></div>
-                    <span className="amt" style={{ color: l.amount > 0 && l.label !== 'Tax on new charges' ? 'var(--danger)' : undefined }}>{signed(l.amount)}</span>
-                  </div>
-                </motion.div>
+                <MoneyRow key={l.label} label={l.label} detail={l.detail} amount={signed(l.amount)} tone={l.amount > 0 && l.label !== 'Tax on new charges' ? 'charge' : undefined} />
               ))}
             </AnimatePresence>
-            {!bill && <Skeleton h={120} r={12} />}
+            {!bill && <SkeletonRows n={3} />}
+            <TotalRow label="New total" value={bill?.newTotal} stale={busy} />
           </div>
-          <motion.div className="total-row" animate={{ opacity: busy ? 0.6 : 1 }}>
-            <span style={{ fontSize: 16, fontWeight: 700 }}>New total</span>
-            {bill && <AnimatedMoney value={bill.newTotal} className="total-amt" />}
-          </motion.div>
           {bill && (
-            <div className="ink2" style={{ fontSize: 14, marginTop: 4 }}>
-              <strong className="tab" style={{ color: 'var(--ink)' }}>{eur(bill.chargeNow)}</strong> is charged to the card on file. The €300 hold is released.
-            </div>
+            <p className="detail" style={{ margin: 0 }}>
+              <strong className="tab" style={{ color: 'var(--ink)' }}>{eur(bill.chargeNow)}</strong> is charged to the card on file. The card hold is released.
+            </p>
           )}
-          <div className="stack gap-10" style={{ marginTop: 18 }}>
+          <div className="stack gap-12" style={{ marginTop: 8 }}>
             <Button size="lg" full loading={close.isPending} disabled={!bill || busy || b?.stage === 'closed'} icon={<Check size={18} strokeWidth={2.5} />} onClick={() => close.mutate()}>
               {bill ? `Close booking and charge ${eur(bill.chargeNow)}` : 'Close booking'}
             </Button>
-            {close.error && <Notice tone="red">{(close.error as Error).message}</Notice>}
+            <AnimatePresence>{close.error && <Notice tone="red">{(close.error as Error).message}</Notice>}</AnimatePresence>
             <Button variant="secondary" full onClick={() => toast('Fee waivers need a manager. Request sent.')}>Waive a fee…</Button>
           </div>
         </aside>
       </div>
     </div>
+  )
+}
+
+function FuelBar({ n, level }: { n: number; level: number }) {
+  return (
+    <motion.button type="button" role="radio" aria-checked={level === n} aria-label={`${n}/8`} tabIndex={level === n ? 0 : -1} onClick={useSetRadio(n)} whileTap={{ scaleY: 0.8 }}
+      animate={{ backgroundColor: n <= level ? 'var(--accent)' : 'var(--line)' }} transition={{ ...springFast, delay: Math.abs(n - 1 - level) * 0.02 }}
+      style={{ flex: 1, height: 16, borderRadius: 4, border: 0, cursor: 'pointer', padding: 0 }} />
   )
 }
