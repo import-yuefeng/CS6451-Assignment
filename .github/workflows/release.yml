@@ -44,7 +44,7 @@ jobs:
       - name: Build backend
         working-directory: backend
         run: |
-          ./mvnw -B verify
+          ./mvnw -B verify -DexcludedGroups=db
           cp target/rental-*.jar "$GITHUB_WORKSPACE/car-rental-backend-$TAG.jar"
 
       - name: Publish GitHub release

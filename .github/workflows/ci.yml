@@ -41,4 +41,5 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: ./mvnw -B verify
+      # Compile, run the tests that need no database, and package. Tests tagged "db" run locally.
+      - run: ./mvnw -B verify -DexcludedGroups=db
