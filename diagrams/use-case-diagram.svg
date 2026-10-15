@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1080" viewBox="0 0 1400 1080">
+<rect width="1400" height="1080" fill="#ffffff"/>
+<rect x="160" y="28" width="1000" height="960" rx="10" fill="white" stroke="#1F4E79" stroke-width="1.7"/>
+<text x="660" y="58" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#1F4E79">Roam car rental</text>
+<ellipse cx="400" cy="110" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="115" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Sign in</text>
+<ellipse cx="400" cy="186" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="191" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Search availability</text>
+<ellipse cx="400" cy="262" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="267" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Price a configuration</text>
+<ellipse cx="400" cy="338" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="343" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Check eligibility</text>
+<ellipse cx="400" cy="414" rx="116" ry="22" fill="#E8F0FA" stroke="#1F4E79" stroke-width="2.6"/><text x="400" y="419" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#243040">Reserve a vehicle</text>
+<ellipse cx="400" cy="490" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="495" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Upload renewed licence</text>
+<ellipse cx="400" cy="566" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="571" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">View a booking</text>
+<ellipse cx="400" cy="642" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="647" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Change a booking</text>
+<ellipse cx="400" cy="718" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="723" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Cancel a booking</text>
+<ellipse cx="400" cy="794" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="400" y="799" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Sign out</text>
+<ellipse cx="900" cy="110" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="115" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">View fleet</text>
+<ellipse cx="900" cy="176" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="181" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Add a car</text>
+<ellipse cx="900" cy="242" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="247" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Decode a VIN</text>
+<ellipse cx="900" cy="308" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="313" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Change vehicle status</text>
+<ellipse cx="900" cy="374" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="379" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">View customers</text>
+<ellipse cx="900" cy="440" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="445" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Hand over keys</text>
+<ellipse cx="900" cy="506" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="511" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Price a return</text>
+<ellipse cx="900" cy="572" rx="116" ry="22" fill="#E8F0FA" stroke="#1F4E79" stroke-width="2.6"/><text x="900" y="577" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#243040">Close a returned car</text>
+<ellipse cx="900" cy="638" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="643" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Simulate a price</text>
+<ellipse cx="900" cy="704" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="709" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">View pricing rules</text>
+<ellipse cx="900" cy="770" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="775" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Publish pricing rules</text>
+<ellipse cx="900" cy="836" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="841" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Replace season bands</text>
+<ellipse cx="900" cy="902" rx="116" ry="22" fill="white" stroke="#1F4E79" stroke-width="1.35"/><text x="900" y="907" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="13.5" font-weight="400" fill="#243040">Unblock a customer</text>
+<g fill="none" stroke="#1F4E79" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="70" cy="160" r="13" fill="white"/>
+      <line x1="70" y1="173" x2="70" y2="204"/>
+      <line x1="55" y1="186" x2="85" y2="186"/>
+      <line x1="70" y1="204" x2="57" y2="226"/>
+      <line x1="70" y1="204" x2="83" y2="226"/>
+    </g>
+    <text x="70" y="248" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#1F4E79">Guest</text>
+<g fill="none" stroke="#1F4E79" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="70" cy="500" r="13" fill="white"/>
+      <line x1="70" y1="513" x2="70" y2="544"/>
+      <line x1="55" y1="526" x2="85" y2="526"/>
+      <line x1="70" y1="544" x2="57" y2="566"/>
+      <line x1="70" y1="544" x2="83" y2="566"/>
+    </g>
+    <text x="70" y="588" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#1F4E79">Customer</text>
+<g fill="none" stroke="#1F4E79" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="1288" cy="250" r="13" fill="white"/>
+      <line x1="1288" y1="263" x2="1288" y2="294"/>
+      <line x1="1273" y1="276" x2="1303" y2="276"/>
+      <line x1="1288" y1="294" x2="1275" y2="316"/>
+      <line x1="1288" y1="294" x2="1301" y2="316"/>
+    </g>
+    <text x="1288" y="338" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#1F4E79">Staff</text>
+<g fill="none" stroke="#1F4E79" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="1288" cy="700" r="13" fill="white"/>
+      <line x1="1288" y1="713" x2="1288" y2="744"/>
+      <line x1="1273" y1="726" x2="1303" y2="726"/>
+      <line x1="1288" y1="744" x2="1275" y2="766"/>
+      <line x1="1288" y1="744" x2="1301" y2="766"/>
+    </g>
+    <text x="1288" y="788" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#1F4E79">Manager</text>
+<line x1="70" y1="484" x2="70" y2="240" stroke="#1F4E79" stroke-width="1.2"/><polygon points="70,228 64,240 76,240" fill="white" stroke="#1F4E79" stroke-width="1.2"/>
+<line x1="1288" y1="684" x2="1288" y2="330" stroke="#1F4E79" stroke-width="1.2"/><polygon points="1288,318 1282,330 1294,330" fill="white" stroke="#1F4E79" stroke-width="1.2"/>
+<line x1="88" y1="190" x2="284" y2="110" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="190" x2="284" y2="186" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="190" x2="284" y2="262" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="338" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="414" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="490" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="566" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="642" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="718" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="88" y1="530" x2="284" y2="794" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="110" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="176" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="242" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="308" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="374" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="440" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="506" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="572" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="638" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="280" x2="1016" y2="704" stroke="#1F4E79" stroke-width="1.15"/>
+<text x="524" y="114" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#5B6770">also Staff</text>
+<text x="524" y="798" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#5B6770">also Staff</text>
+<line x1="1270" y1="730" x2="1016" y2="770" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="730" x2="1016" y2="836" stroke="#1F4E79" stroke-width="1.15"/>
+<line x1="1270" y1="730" x2="1016" y2="902" stroke="#1F4E79" stroke-width="1.15"/>
+<path d="M 516 414 H 538 V 262 H 516" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="544" y="342.0" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«include»</text>
+<path d="M 516 414 H 594 V 338 H 516" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="600" y="380.0" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«include»</text>
+<path d="M 516 490 H 644 V 338 H 516" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="650" y="418.0" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«extend»</text>
+<path d="M 784 176 H 762 V 242 H 784" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="756" y="213.0" text-anchor="end" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«include»</text>
+<path d="M 784 572 H 762 V 506 H 784" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="756" y="543.0" text-anchor="end" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«include»</text>
+<path d="M 784 770 H 762 V 836 H 784" fill="none" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5"/><text x="756" y="807.0" text-anchor="end" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">«include»</text>
+<text x="170" y="1028" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">Shaded ovals are the two key use cases. A hollow arrow means the lower actor can also do the upper actor's use cases.</text>
+<text x="170" y="1052" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">Taken from docs/API.md. Guests can search and get a Blue-tier quote. Publishing rules and unblocking a customer need a manager.</text>
+</svg>

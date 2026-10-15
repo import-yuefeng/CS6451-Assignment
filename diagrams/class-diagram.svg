@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="860" viewBox="0 0 1280 860">
+<rect width="1280" height="860" fill="white"/>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#1F4E79" stroke-width="1.1"/></marker><marker id="arrBlue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#2E75B6" stroke-width="1.1"/></marker><marker id="tri" markerWidth="14" markerHeight="12" refX="13" refY="6" orient="auto"><path d="M1 1 L13 6 L1 11 Z" fill="white" stroke="#1F4E79" stroke-width="1"/></marker></defs>
+<rect x="24" y="36" width="230" height="132" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="24" y="36" width="230" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="139.0" y="50" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="139.0" y="68" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">Account</text>
+<text x="34" y="92" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ id: String</text>
+<text x="34" y="108" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ email: String</text>
+<text x="34" y="124" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ role: Role</text>
+<text x="34" y="140" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ firstName: String</text>
+<text x="34" y="156" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ lastName: String</text>
+<rect x="300" y="36" width="250" height="132" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="300" y="36" width="250" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="425.0" y="50" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="425.0" y="68" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">CustomerRecord</text>
+<text x="310" y="92" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ id: String</text>
+<text x="310" y="108" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ tier: LoyaltyTier</text>
+<text x="310" y="124" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ dateOfBirth: Date</text>
+<text x="310" y="140" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ licenseExpiry: String</text>
+<text x="310" y="156" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ blocked: boolean</text>
+<rect x="600" y="24" width="280" height="164" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="600" y="24" width="280" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="740.0" y="38" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="740.0" y="56" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">BookingRecord</text>
+<text x="610" y="80" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ ref: String</text>
+<text x="610" y="96" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ customerId: String</text>
+<text x="610" y="112" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ unit: String</text>
+<text x="610" y="128" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ classId: ClassId</text>
+<text x="610" y="144" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ status: BookingStatus</text>
+<text x="610" y="160" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ total: BigDecimal</text>
+<text x="610" y="176" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ addonIds: List</text>
+<rect x="930" y="36" width="250" height="132" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="930" y="36" width="250" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="1055.0" y="50" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="1055.0" y="68" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">VehicleRecord</text>
+<text x="940" y="92" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ unit: String</text>
+<text x="940" y="108" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ classId: ClassId</text>
+<text x="940" y="124" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ branchCode: String</text>
+<text x="940" y="140" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ status: VehicleStatus</text>
+<text x="940" y="156" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ odometerKm: int</text>
+<line x1="254" y1="102.0" x2="300" y2="102.0" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="277.0" y="94.0" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">1          0..1</text>
+<line x1="550" y1="102.0" x2="600" y2="106.0" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="575.0" y="94.0" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">1                 *</text>
+<line x1="880" y1="106.0" x2="930" y2="102.0" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="905.0" y="98.0" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">*        1</text>
+<text x="905.0" y="120.0" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">unit</text>
+<rect x="24" y="300" width="240" height="100" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="24" y="300" width="240" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="144.0" y="314" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="144.0" y="332" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">PricingRuleRecord</text>
+<text x="34" y="356" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ id: String</text>
+<text x="34" y="372" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ position: int</text>
+<text x="34" y="388" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ enabled: boolean</text>
+<rect x="320" y="300" width="270" height="100" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="320" y="300" width="270" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="455.0" y="314" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="455.0" y="332" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">VehicleClassRecord</text>
+<text x="330" y="356" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ id: ClassId</text>
+<text x="330" y="372" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ name: String</text>
+<text x="330" y="388" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ basePerDay: BigDecimal</text>
+<rect x="930" y="220" width="250" height="100" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="930" y="220" width="250" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="1055.0" y="234" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«record»</text>
+<text x="1055.0" y="252" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">Location</text>
+<text x="940" y="276" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ code: String</text>
+<text x="940" y="292" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ name: String</text>
+<text x="940" y="308" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ city: String</text>
+<line x1="720" y1="188" x2="500" y2="300" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="640" y="250" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">class   * to 1</text>
+<line x1="1055.0" y1="168" x2="1055.0" y2="220" stroke="#1F4E79" stroke-width="1.2" marker-end="url(#arr)"/>
+<text x="1125.0" y="192" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" fill="#2E75B6">* to 1</text>
+<rect x="24" y="500" width="340" height="100" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="24" y="500" width="340" height="40" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="194.0" y="514" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="11" font-style="italic" fill="#1F4E79">«interface»</text>
+<text x="194.0" y="532" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">BookingRepository</text>
+<text x="34" y="556" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ findByRef(ref): BookingRecord</text>
+<text x="34" y="572" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">{pre} ref is present</text>
+<text x="34" y="588" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">{post} that booking, or null</text>
+<rect x="420" y="530" width="280" height="54" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="420" y="530" width="280" height="26" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="560.0" y="548" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">D1BookingRepository</text>
+<text x="430" y="572" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ findByRef(ref): BookingRecord</text>
+<rect x="780" y="545" width="220" height="54" fill="white" stroke="#1F4E79" stroke-width="1.5"/>
+<rect x="780" y="545" width="220" height="26" fill="#E8F0FA" stroke="#1F4E79" stroke-width="1.5"/>
+<text x="890.0" y="563" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">D1Client</text>
+<text x="790" y="587" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#243040">+ query(sql): rows</text>
+<line x1="420" y1="575" x2="364" y2="575" stroke="#1F4E79" stroke-width="1.3" marker-end="url(#tri)"/>
+<line x1="700" y1="575" x2="780" y2="575" stroke="#2E75B6" stroke-width="1.2" stroke-dasharray="5 3.5" marker-end="url(#arrBlue)"/>
+<text x="48" y="760" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">Account to CustomerRecord is only present when role is customer. Staff and manager accounts have no customer row.</text>
+<text x="48" y="782" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">addonIds are owned by the booking. PricingRuleRecord stores order and on/off. The rule behaviour is not a class yet.</text>
+<text x="48" y="804" text-anchor="start" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">The other repositories (fleet, customer, pricing, catalog, auth) follow the same shape: an interface and a D1 class.</text>
+</svg>

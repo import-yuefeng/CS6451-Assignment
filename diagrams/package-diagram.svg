@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="930" viewBox="0 0 1100 930">
+<rect width="1100" height="930" fill="white"/>
+<defs><marker id="open" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 1 1 L 8 4 L 1 7" fill="none" stroke="#2E75B6" stroke-width="1.2"/></marker></defs>
+<rect x="350" y="36" width="400" height="58" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 350 36 V 19 Q 350 16 353 16 H 479 Q 482 16 482 19 V 36" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="351.2" y1="36" x2="481" y2="36" stroke="white" stroke-width="2.4"/>
+<text x="360" y="31" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">frontend</text>
+<text x="364" y="64" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">React pages and the API client. No business rules.</text>
+<path d="M 550 94 L 550 200" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="628" y="128" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#2E75B6">HTTP  /api</text>
+<rect x="36" y="156" width="1028" height="620" rx="8" fill="#F4F7FB" stroke="#1F4E79" stroke-width="1.6"/>
+<text x="54" y="182" font-family="Calibri, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#1F4E79">org.roam.rental</text>
+<rect x="400" y="220" width="300" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 400 220 V 203 Q 400 200 403 200 H 529 Q 532 200 532 203 V 220" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="401.2" y1="220" x2="531" y2="220" stroke="white" stroke-width="2.4"/>
+<text x="410" y="215" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">booking</text>
+<text x="414" y="248" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Reserve, change, hand over, close.</text>
+<rect x="48" y="220" width="280" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 48 220 V 203 Q 48 200 51 200 H 177 Q 180 200 180 203 V 220" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="49.2" y1="220" x2="179" y2="220" stroke="white" stroke-width="2.4"/>
+<text x="58" y="215" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">auth</text>
+<text x="62" y="248" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Sign-in, session, and roles.</text>
+<rect x="772" y="220" width="260" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 772 220 V 203 Q 772 200 775 200 H 901 Q 904 200 904 203 V 220" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="773.2" y1="220" x2="903" y2="220" stroke="white" stroke-width="2.4"/>
+<text x="782" y="215" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">fleet</text>
+<text x="786" y="248" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Vehicles, status, adding a car.</text>
+<rect x="120" y="410" width="300" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 120 410 V 393 Q 120 390 123 390 H 249 Q 252 390 252 393 V 410" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="121.2" y1="410" x2="251" y2="410" stroke="white" stroke-width="2.4"/>
+<text x="130" y="405" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">customer</text>
+<text x="134" y="438" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Eligibility and customer records.</text>
+<rect x="620" y="410" width="300" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 620 410 V 393 Q 620 390 623 390 H 749 Q 752 390 752 393 V 410" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="621.2" y1="410" x2="751" y2="410" stroke="white" stroke-width="2.4"/>
+<text x="630" y="405" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">pricing</text>
+<text x="634" y="438" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Quote pipeline, in rule order.</text>
+<rect x="300" y="560" width="500" height="64" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 300 560 V 543 Q 300 540 303 540 H 429 Q 432 540 432 543 V 560" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="301.2" y1="560" x2="431" y2="560" stroke="white" stroke-width="2.4"/>
+<text x="310" y="555" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">catalog</text>
+<text x="314" y="588" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Branches, classes, add-ons, protection.</text>
+<rect x="300" y="700" width="500" height="58" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 300 700 V 683 Q 300 680 303 680 H 429 Q 432 680 432 683 V 700" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="301.2" y1="700" x2="431" y2="700" stroke="white" stroke-width="2.4"/>
+<text x="310" y="695" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">common</text>
+<text x="314" y="728" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">Errors, money in euros, and the D1 client.</text>
+<path d="M 400 252 L 328 252" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="364" y="244" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#2E75B6">session</text>
+<path d="M 470 284 L 270 390" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 630 284 L 770 390" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 420 442 L 620 442" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="520" y="434" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#2E75B6">tier</text>
+<path d="M 270 474 L 420 540" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 770 474 L 680 540" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 902 284 L 1040 284 L 1040 572 L 800 572" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 188 284 L 70 284 L 70 572 L 300 572" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<path d="M 550 624 L 550 680" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="600" y="658" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#2E75B6">repositories</text>
+<path d="M 550 758 L 550 800" fill="none" stroke="#2E75B6" stroke-width="1.35" stroke-dasharray="6 4" marker-end="url(#open)"/>
+<text x="610" y="786" text-anchor="middle" font-family="Calibri, Segoe UI, sans-serif" font-size="12" fill="#2E75B6">D1Client</text>
+<rect x="300" y="820" width="500" height="52" rx="2" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<path d="M 300 820 V 803 Q 300 800 303 800 H 429 Q 432 800 432 803 V 820" fill="white" stroke="#1F4E79" stroke-width="1.6"/>
+<line x1="301.2" y1="820" x2="431" y2="820" stroke="white" stroke-width="2.4"/>
+<text x="310" y="815" font-family="Calibri, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#1F4E79">Cloudflare D1</text>
+<text x="314" y="848" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#243040">SQLite database reached through the Worker.</text>
+<text x="48" y="908" font-family="Calibri, Segoe UI, sans-serif" font-size="13" fill="#5B6770">Dashed arrows point at the package that is used. Eligibility lives in customer. Booking also reads catalog for branch and class names.</text>
+</svg>

@@ -1,0 +1,134 @@
+@startuml Roam database
+' Entity-relationship diagram of docs/schema.sql.
+' pricing_rules and season_bands have no foreign keys.
+' Money is integer cents. reserved and on_rent are derived from bookings.
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam linetype ortho
+
+entity "users" as users {
+  * id <<PK>>
+  --
+  * email
+  * password_hash
+  * role
+  * first_name
+  * last_name
+}
+
+entity "customers" as customers {
+  * user_id <<PK, FK>>
+  --
+  * tier
+  * date_of_birth
+  * phone
+  * license_number
+  * license_expiry
+  * card_on_file
+  * blocked
+  block_reason
+}
+
+entity "branches" as branches {
+  * code <<PK>>
+  --
+  * name
+  * city
+}
+
+entity "vehicle_classes" as vehicle_classes {
+  * id <<PK>>
+  --
+  * name
+  * example_model
+  * image_url
+  * seats
+  * bags
+  * transmission
+  * power
+  * efficiency
+  * base_per_day
+}
+
+entity "vehicles" as vehicles {
+  * unit <<PK>>
+  --
+  * vin
+  * plate
+  * class_id <<FK>>
+  * branch_code <<FK>>
+  * model
+  * year
+  * status
+  * odometer_km
+  * home_spot
+}
+
+entity "protections" as protections {
+  * id <<PK>>
+  --
+  * name
+  * description
+  * per_day
+}
+
+entity "addons" as addons {
+  * id <<PK>>
+  --
+  * name
+  * description
+  * per_day
+}
+
+entity "bookings" as bookings {
+  * ref <<PK>>
+  --
+  * customer_id <<FK>>
+  * class_id <<FK>>
+  * unit <<FK>>
+  * pickup_branch <<FK>>
+  * dropoff_branch <<FK>>
+  * pickup_at
+  * return_at
+  * protection_id <<FK>>
+  * status
+  * total
+  returned_at
+  extra_charge
+}
+
+entity "booking_addons" as booking_addons {
+  * booking_ref <<PK, FK>>
+  * addon_id <<PK, FK>>
+}
+
+entity "pricing_rules" as pricing_rules {
+  * id <<PK>>
+  --
+  * position
+  * enabled
+}
+
+entity "season_bands" as season_bands {
+  * id <<PK>>
+  --
+  * name
+  * start_md
+  * end_md
+  * multiplier_pct
+}
+
+users ||--o| customers
+customers ||--o{ bookings
+vehicles }o--|| vehicle_classes
+vehicles }o--|| branches
+bookings }o--|| vehicle_classes
+bookings }o--|| vehicles
+bookings }o--|| branches : pick-up
+bookings }o--|| branches : drop-off
+bookings }o--|| protections
+bookings ||--o{ booking_addons
+addons ||--o{ booking_addons
+@enduml

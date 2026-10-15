@@ -1,0 +1,109 @@
+@startuml Roam classes
+' Domain classes taken from the current records, enums and repository interfaces.
+' Records expose their components. Strategy rule classes are not in the code yet.
+
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam class {
+  BorderColor #1F4E79
+  HeaderBackgroundColor #E8F0FA
+  FontName Calibri
+}
+skinparam classAttributeFontName Calibri
+
+class Account <<record>> {
+  + id: String
+  + email: String
+  + role: Role
+  + firstName: String
+  + lastName: String
+}
+note right of Account
+  Customer columns are null
+  when the role is staff or manager.
+end note
+
+class CustomerRecord <<record>> {
+  + id: String
+  + tier: LoyaltyTier
+  + dateOfBirth: LocalDate
+  + licenseExpiry: String
+  + blocked: boolean
+}
+
+class BookingRecord <<record>> {
+  + ref: String
+  + customerId: String
+  + unit: String
+  + classId: ClassId
+  + status: BookingStatus
+  + total: BigDecimal
+  + addonIds: List<String>
+}
+
+class VehicleRecord <<record>> {
+  + unit: String
+  + classId: ClassId
+  + branchCode: String
+  + status: VehicleStatus
+  + odometerKm: int
+}
+
+class VehicleClassRecord <<record>> {
+  + id: ClassId
+  + name: String
+  + basePerDay: BigDecimal
+}
+
+class Location <<record>> {
+  + code: String
+  + name: String
+  + city: String
+}
+
+class PricingRuleRecord <<record>> {
+  + id: String
+  + position: int
+  + enabled: boolean
+}
+
+enum Role
+enum LoyaltyTier
+enum BookingStatus
+enum VehicleStatus
+enum ClassId
+
+interface BookingRepository {
+  + findByRef(ref: String): BookingRecord
+  --
+  pre: ref is present
+  post: that booking, or null
+}
+
+class D1BookingRepository
+class D1Client
+
+Account "1" --> "0..1" CustomerRecord : customer row
+CustomerRecord "1" --> "*" BookingRecord
+BookingRecord "*" --> "1" VehicleRecord : unit
+BookingRecord "*" --> "1" VehicleClassRecord
+VehicleRecord "*" --> "1" VehicleClassRecord
+VehicleRecord "*" --> "1" Location : branch
+BookingRecord "*" --> "1..2" Location : pickup, dropoff
+
+Account --> Role
+CustomerRecord --> LoyaltyTier
+BookingRecord --> BookingStatus
+VehicleRecord --> VehicleStatus
+VehicleClassRecord --> ClassId
+
+D1BookingRepository -|> BookingRepository
+D1BookingRepository ..> D1Client
+BookingRepository ..> BookingRecord
+
+note bottom of PricingRuleRecord
+  Order and on/off only.
+  The rule behaviour is not a class yet.
+end note
+
+@enduml
