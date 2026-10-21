@@ -35,68 +35,122 @@ import org.roam.rental.customer.CustomerDtos.Driver;
 import org.roam.rental.customer.CustomerRecord;
 import org.roam.rental.customer.CustomerRepository;
 import org.roam.rental.pricing.PricingDtos.Quote;
+import org.roam.rental.pricing.PricingDtos.QuoteLine;
+import org.roam.rental.pricing.PricingDtos.SimulateRequest;
+import org.roam.rental.catalog.TripRules;
+import org.roam.rental.pricing.PricingService;
+import org.roam.rental.booking.state.BookingState;
+import org.roam.rental.catalog.CatalogDtos.TripQuery;
+import org.roam.rental.customer.CustomerService;
+import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/** The booking subsystem: the rental lifecycle reserved → picked up → returned → closed. */
+/**
+ * The booking subsystem (control class): the rental lifecycle reserved → picked up → returned → closed.
+ * The lifecycle rules live in the State classes, new bookings come from the {@link BookingFactory},
+ * prices from the pricing pipeline and the return charges from {@link ReturnCharges}.
+ */
 @Service
 public class BookingService {
 
-    // TODO: create() is a stub that answers with this booking.
-    private static final String SAMPLE_REF = "RM-48213";
-
-    private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("MMM d · HH:mm", Locale.ENGLISH);
     private static final DateTimeFormatter WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", Locale.ENGLISH);
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final BookingRepository bookings;
     private final CatalogRepository catalog;
     private final CatalogService catalogService;
     private final CustomerRepository customers;
+    private final CustomerService customerService;
+    private final PricingService pricing;
+    private final BookingFactory factory;
+    private final ReturnCharges returnCharges;
 
     public BookingService(BookingRepository bookings, CatalogRepository catalog, CatalogService catalogService,
-                          CustomerRepository customers) {
+                          CustomerRepository customers, CustomerService customerService, PricingService pricing,
+                          BookingFactory factory, ReturnCharges returnCharges) {
         this.bookings = bookings;
         this.catalog = catalog;
         this.catalogService = catalogService;
         this.customers = customers;
+        this.customerService = customerService;
+        this.pricing = pricing;
+        this.factory = factory;
+        this.returnCharges = returnCharges;
     }
 
     // ---- customer ----
 
     /**
-     * Reserve. Never trust the client's numbers: re-run eligibility and pricing on the server
-     * (driver age from the license's date of birth).
+     * Key use case "Reserve a vehicle". Never trust the client's numbers: eligibility and pricing run again
+     * on the server, with the driver's age worked out from the date of birth on the licence.
      * <ul>
      *   <li>422 field {@code acceptedTerms} when false</li>
-     *   <li>409 {@code not_eligible} (message = eligibility headline)</li>
-     *   <li>409 {@code price_changed} when quoteId is unknown/expired or the total moved;
-     *       {@code error.quote} carries the fresh quote, the client retries with its quoteId</li>
+     *   <li>409 {@code not_eligible} when a check fails</li>
+     *   <li>409 {@code price_changed} with the fresh quote when the quote is unknown or the total moved</li>
+     *   <li>409 {@code sold_out} when no car of the class is free for the whole trip</li>
      * </ul>
-     * Assign a unit, hold it, return 201 with the booking.
      */
-    // TODO: all of it. Ignores the request and always returns the same sample booking.
-    public Booking create(CreateBookingRequest request, SessionUser customer) {
-        return toBooking(find(SAMPLE_REF));
+    public Booking create(CreateBookingRequest request, SessionUser user) {
+        if (!request.acceptedTerms()) {
+            throw ApiException.invalid("Please accept the rental terms.",
+                    Map.of("acceptedTerms", "Please accept the rental terms to continue."));
+        }
+        CustomerRecord customer = customers.findById(user.id());
+        if (customer == null) {
+            throw ApiException.notFound("Customer");
+        }
+
+        // 1. eligibility, with the real age at pick-up
+        int age = Period.between(LocalDate.parse(request.driver().dateOfBirth()), request.trip().from().toLocalDate()).getYears();
+        TripQuery trip = request.trip().withDriverAge(age);
+        EligibilityResponse eligibility = customerService.checkEligibility(request.driver(), trip, user);
+        if (!eligibility.eligible()) {
+            throw ApiException.conflict("not_eligible", eligibility.headline());
+        }
+
+        // 2. price again on the server (Tom's pricing pipeline) and compare with the quote the customer saw
+        TripRules.validate(trip, catalog);
+        Quote fresh = pricing.simulate(new SimulateRequest(trip, request.classId(), request.protectionId(),
+                request.addonIds(), customer.tier()));
+        Quote seen = pricing.findQuote(request.quoteId());
+        if (seen == null || seen.total().compareTo(fresh.total()) != 0) {
+            String message = seen == null ? "Prices were updated. Please check the new total."
+                    : "The price changed from €" + seen.total() + " to €" + fresh.total() + ".";
+            throw new ApiException(HttpStatus.CONFLICT, "price_changed", message, null, fresh);
+        }
+
+        // 3. hold a car and create the booking through the factory
+        FreeUnit unit = bookings.findFreeUnit(trip.pickup(), request.classId(), trip.from(), trip.to());
+        if (unit == null) {
+            throw ApiException.conflict("sold_out", "Sorry, that class just sold out at this branch.");
+        }
+        BookingRecord booking = factory.createBooking(customer, request, fresh, unit);
+        bookings.insert(booking);
+        return toBooking(find(booking.ref()));
     }
 
     /** A customer only sees their own bookings: anyone else's ref is 404, not 403. */
-    // TODO: check that the booking belongs to this customer.
     public Booking get(String ref, SessionUser customer) {
-        return toBooking(find(ref));
+        return toBooking(findOwn(ref, customer));
     }
 
     /**
-     * Change protection, add-ons or return time and re-price.
-     * 409 unless reserved; 422 field {@code to} when it isn't after pick-up.
+     * Change protection, add-ons or return time and re-price. 409 unless reserved.
      */
-    // TODO: apply the change and re-price.
+    // TODO (not one of the two key use cases): apply the change and re-price. Only the state rule is enforced.
     public Booking update(String ref, UpdateBookingRequest request, SessionUser customer) {
-        return toBooking(find(ref));
+        BookingRecord booking = findOwn(ref, customer);
+        if (!BookingState.of(booking.status()).canChange()) {
+            throw ApiException.conflict("Only a reserved booking can be changed.");
+        }
+        return toBooking(booking);
     }
 
-    /** Free until freeCancelUntil, then one day is charged. 409 unless reserved. */
-    // TODO: cancel the booking.
+    /** Cancel. The state decides if it is allowed (409 unless reserved). */
     public Booking cancel(String ref, SessionUser customer) {
+        BookingRecord booking = findOwn(ref, customer);
+        BookingState next = BookingState.of(booking.status()).cancel();
+        bookings.saveStatus(ref, next.status());
         return toBooking(find(ref));
     }
 
@@ -116,7 +170,7 @@ public class BookingService {
         counts.put("closed_week", 1);
         List<StaffBookingRow> rows = new ArrayList<>();
         for (BookingRecord booking : bookings.findByBranch(location)) {
-            BookingStage bookingStage = stageOf(booking.status());
+            BookingStage bookingStage = BookingState.of(booking.status()).stage();
             if (bookingStage != null && (stage == null || bookingStage.json().equals(stage))) {
                 rows.add(toRow(booking));
             }
@@ -134,27 +188,42 @@ public class BookingService {
                 LocalDateTime.now());
     }
 
-    /** Hand over the keys: reserved → on_road. 409 when not waiting for pick-up. */
-    // TODO: check and change the booking's stage. Changes nothing today.
+    /** Hand over the keys: reserved → picked up. 409 from the state when not waiting for pick-up. */
     public CheckoutResponse checkout(String ref) {
-        find(ref);
-        return new CheckoutResponse(ref, BookingStage.ON_ROAD);
+        BookingState next = BookingState.of(find(ref).status()).checkout();
+        bookings.saveStatus(ref, next.status());
+        return new CheckoutResponse(ref, next.stage());
     }
 
-    /**
-     * Price a return without side effects; called live while staff fill the form.
-     * Late: 29 min grace, then €16 per started hour. Refuel: 7 L per missing eighth × €1.90.
-     * Damage on any zone is assessed (covered by protection). Tax on new charges.
-     */
-    // TODO: work out the extra charges from return time, fuel and damage. Always answers "nothing extra".
+    /** Key use case "Close a returned car", step 2: price the return without side effects. */
     public InspectionResult priceInspection(String ref, InspectionRequest request) {
-        return new InspectionResult(List.of(), find(ref).total(), eur(0));
+        BookingRecord booking = find(ref);
+        if (booking.status() != BookingStatus.PICKED_UP && booking.status() != BookingStatus.RETURNED) {
+            throw ApiException.conflict("Only a car that is out or back can be inspected.");
+        }
+        return returnCharges.price(booking, request);
     }
 
-    /** Re-price the inspection on the server, charge it, release the card hold, close. 409 if already closed. */
-    // TODO: close the booking.
+    /** Key use case "Close a returned car", step 4: price again on the server, charge it, close. 409 if already closed. */
     public Booking close(String ref, InspectionRequest request) {
+        BookingRecord booking = find(ref);
+        BookingState state = BookingState.of(booking.status());
+        if (booking.status() == BookingStatus.PICKED_UP) {
+            state = state.returnCar();                     // checked in and closed in one go at the counter
+        }
+        BookingState closed = state.close();
+        InspectionResult charges = returnCharges.price(booking, request);
+        bookings.saveReturn(ref, closed.status(), request.returnedAt(), charges.chargeNow());
         return toBooking(find(ref));
+    }
+
+    /** A customer's own booking; anyone else's is reported as not found. */
+    private BookingRecord findOwn(String ref, SessionUser customer) {
+        BookingRecord booking = find(ref);
+        if (customer == null || !booking.customerId().equals(customer.id())) {
+            throw ApiException.notFound("Booking");
+        }
+        return booking;
     }
 
     private BookingRecord find(String ref) {
@@ -168,7 +237,6 @@ public class BookingService {
     // ---- turning a stored booking into what the pages show ----
 
     /** The booking as its customer sees it: trip with branch names, class, driver, price and timeline. */
-    // TODO: the quote has no lines yet; re-run the pricing rules on the booking's inputs to show the breakdown.
     private Booking toBooking(BookingRecord b) {
         Location pickup = catalog.findLocation(b.pickupBranch());
         Location dropoff = catalog.findLocation(b.dropoffBranch());
@@ -184,41 +252,30 @@ public class BookingService {
                 pickup.name(), dropoff.name(), pickup.city(), dropoff.city());
         Driver driver = new Driver(c.firstName(), c.lastName(), c.dateOfBirth().toString(), c.phone(),
                 c.licenseNumber(), null, c.licenseExpiry());
-        Quote quote = new Quote(null, "EUR", List.of(), b.total(), eur(0), eur(300), b.pickupAt().minusHours(24));
+        Quote quote = new Quote(null, "EUR", breakdown(b, driverAge, c), b.total(), eur(0), eur(300),
+                b.pickupAt().minusHours(24));
         int daysUntilPickup = (int) Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), b.pickupAt().toLocalDate()));
         return new Booking(b.ref(), b.status(), trip, catalogService.offer(vehicleClass, days(b), 0), b.unit(), driver,
                 b.protectionId(), b.addonIds(), quote, timeline(b), CatalogService.POLICIES,
                 "Terminal shuttle, stop 4", daysUntilPickup);
     }
 
+    /** The price lines for a stored booking: the pricing rules run again on its inputs. */
+    private List<QuoteLine> breakdown(BookingRecord b, int driverAge, CustomerRecord c) {
+        TripQuery trip = new TripQuery(b.pickupBranch(), b.dropoffBranch(), b.pickupAt(), b.returnAt(), driverAge);
+        try {
+            Quote quote = pricing.simulate(new SimulateRequest(trip, b.classId(), b.protectionId(), b.addonIds(), c.tier()));
+            return quote.lines().stream().filter(line -> line.kind() != QuoteLine.Kind.SKIPPED).toList();
+        } catch (ApiException e) {
+            return List.of();                              // an old booking whose inputs no longer validate
+        }
+    }
+
     /** One line of the staff bookings board. */
     private static StaffBookingRow toRow(BookingRecord b) {
-        return new StaffBookingRow(b.ref(), b.customerName(), b.vehicleModel() + " · " + b.unit(), when(b),
-                stageOf(b.status()), b.addonIds(), b.protectionId(), b.total());
-    }
-
-    /** Where a booking sits on the staff board; cancelled bookings aren't on it. */
-    private static BookingStage stageOf(BookingStatus status) {
-        return switch (status) {
-            case RESERVED -> BookingStage.RESERVED;
-            case PICKED_UP -> BookingStage.ON_ROAD;
-            case RETURNED -> BookingStage.RETURNED;
-            case CLOSED -> BookingStage.CLOSED;
-            case CANCELLED -> null;
-        };
-    }
-
-    /** A short line for the staff board, e.g. "Pick-up Oct 16 · 10:00 → MUC". */
-    private static String when(BookingRecord b) {
-        return switch (b.status()) {
-            case RESERVED -> "Pick-up " + b.pickupAt().format(DAY_TIME)
-                    + (b.dropoffBranch().equals(b.pickupBranch()) ? "" : " → " + b.dropoffBranch());
-            case PICKED_UP -> "Due back " + b.returnAt().format(DAY_TIME);
-            case RETURNED -> "Returned " + b.returnedAt().format(TIME);
-            case CLOSED -> b.extraCharge() != null && b.extraCharge().signum() > 0
-                    ? "Closed · €" + b.extraCharge() + " extra" : "Closed · nothing extra charged";
-            case CANCELLED -> "Cancelled";
-        };
+        BookingState state = BookingState.of(b.status());
+        return new StaffBookingRow(b.ref(), b.customerName(), b.vehicleModel() + " · " + b.unit(), state.boardLine(b),
+                state.stage(), b.addonIds(), b.protectionId(), b.total());
     }
 
     /** Reserved → picked up → on the road → returned → closed; steps before the current one are done. */
@@ -229,13 +286,7 @@ public class BookingService {
                 {"on_road", "On the road", days(b) + " days"},
                 {"returned", "Returned", b.returnAt().format(WEEKDAY_TIME) + " · " + b.dropoffBranch()},
                 {"closed", "Closed", "Hold released"}};
-        int current = switch (b.status()) {
-            case RESERVED -> 1;
-            case PICKED_UP -> 2;
-            case RETURNED -> 4;
-            case CLOSED -> 5;
-            case CANCELLED -> 99;   // nothing after "reserved" happens
-        };
+        int current = BookingState.of(b.status()).timelineStep();
         List<TimelineStep> timeline = new ArrayList<>();
         for (int i = 0; i < steps.length; i++) {
             String state = i < current ? "done" : i == current ? "current" : "todo";

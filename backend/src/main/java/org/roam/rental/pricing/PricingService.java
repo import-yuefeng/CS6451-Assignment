@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.roam.rental.auth.Account;
 import org.roam.rental.auth.AccountRepository;
@@ -71,10 +72,20 @@ public class PricingService {
         this.accounts = accounts;
     }
 
+    // Quotes handed out, by quoteId, so a booking can check that the price did not move.
+    private final Map<String, Quote> issuedQuotes = new ConcurrentHashMap<>();
+
     private Quote buildQuote(TripQuery trip, List<QuoteLine> lines, BigDecimal total) {
         String quoteId = "Q-" + UUID.randomUUID().toString().toUpperCase();
         LocalDateTime freeCancelUntil = trip.from().minusHours(24);   // 取车前 24 小时内可免费取消
-        return new Quote(quoteId, "EUR", lines, total, DUE_NOW, CARD_HOLD, freeCancelUntil);
+        Quote quote = new Quote(quoteId, "EUR", lines, total, DUE_NOW, CARD_HOLD, freeCancelUntil);
+        issuedQuotes.put(quoteId, quote);
+        return quote;
+    }
+
+    /** A quote this server handed out, or null when the id is unknown (used by booking for 409 price_changed). */
+    public Quote findQuote(String quoteId) {
+        return quoteId == null ? null : issuedQuotes.get(quoteId);
     }
 
     public Quote quote(QuoteRequest request, SessionUser user) {

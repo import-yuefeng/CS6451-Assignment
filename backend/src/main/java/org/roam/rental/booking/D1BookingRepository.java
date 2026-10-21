@@ -1,5 +1,7 @@
 package org.roam.rental.booking;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -46,6 +48,48 @@ public class D1BookingRepository implements BookingRepository {
             bookings.add(toBooking(row));
         }
         return bookings;
+    }
+
+    @Override
+    public FreeUnit findFreeUnit(String branch, ClassId classId, LocalDateTime from, LocalDateTime to) {
+        Row row = db.queryOne("""
+                SELECT v.unit, v.model FROM vehicles v
+                WHERE v.branch_code = ? AND v.class_id = ? AND v.status = 'available'
+                  AND NOT EXISTS (SELECT 1 FROM bookings b
+                                  WHERE b.unit = v.unit AND b.status IN ('reserved', 'picked_up')
+                                    AND b.pickup_at < ? AND b.return_at > ?)
+                ORDER BY v.unit LIMIT 1
+                """, branch, classId.json(), to.toString(), from.toString());
+        return row == null ? null : new FreeUnit(row.text("unit"), row.text("model"));
+    }
+
+    @Override
+    public void insert(BookingRecord b) {
+        db.query("""
+                INSERT INTO bookings (ref, customer_id, class_id, unit, pickup_branch, dropoff_branch,
+                                      pickup_at, return_at, protection_id, status, total)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, b.ref(), b.customerId(), b.classId().json(), b.unit(), b.pickupBranch(), b.dropoffBranch(),
+                b.pickupAt().toString(), b.returnAt().toString(), b.protectionId(), b.status().json(), cents(b.total()));
+        for (String addon : b.addonIds()) {
+            db.query("INSERT INTO booking_addons (booking_ref, addon_id) VALUES (?, ?)", b.ref(), addon);
+        }
+    }
+
+    @Override
+    public void saveStatus(String ref, BookingStatus status) {
+        db.query("UPDATE bookings SET status = ? WHERE ref = ?", status.json(), ref);
+    }
+
+    @Override
+    public void saveReturn(String ref, BookingStatus status, LocalDateTime returnedAt, BigDecimal extraCharge) {
+        db.query("UPDATE bookings SET status = ?, returned_at = ?, extra_charge = ? WHERE ref = ?",
+                status.json(), returnedAt.toString(), cents(extraCharge), ref);
+    }
+
+    /** The database stores whole cents: 325.58 -> 32558. */
+    private static long cents(BigDecimal euros) {
+        return euros.movePointRight(2).longValueExact();
     }
 
     private static BookingRecord toBooking(Row row) {
