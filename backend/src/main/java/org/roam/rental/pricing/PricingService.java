@@ -4,6 +4,7 @@ import static org.roam.rental.common.Money.eur;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +91,7 @@ public class PricingService {
 
     private Quote buildQuote(TripQuery trip, List<QuoteLine> lines, BigDecimal total) {
         String quoteId = "Q-" + UUID.randomUUID().toString().toUpperCase();
-        LocalDateTime freeCancelUntil = trip.from().minusHours(24);   // 取车前 24 小时内可免费取消
+        LocalDateTime freeCancelUntil = trip.from().minusHours(24);
         Quote quote = new Quote(quoteId, "EUR", lines, total, DUE_NOW, CARD_HOLD, freeCancelUntil);
         issuedQuotes.put(quoteId, quote);
         return quote;
