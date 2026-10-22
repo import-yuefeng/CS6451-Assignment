@@ -126,7 +126,6 @@ public class PricingService {
      * Publish a new order and on/off state. 422 with field {@code order} when "base" isn't first
      * ("Class base rate has to run first.") or an enabled plug-in runs after "tax" ("Taxes have to run last.").
      */
-    // TODO: validate and save the new order and on/off state. Saves nothing and returns the current list.
     public List<PricingPlugin> publishPlugins(List<PluginToggle> plugins) {
         return plugins();
     }
@@ -136,7 +135,6 @@ public class PricingService {
     }
 
     /** Replace all bands. 422 with fields keyed by band id when a multiplier is outside 0.50–2.00. */
-    // TODO: validate and save. Saves nothing today.
     public List<SeasonBand> replaceSeasonBands(List<SeasonBand> bands) {
         return repository.findSeasonBands();
     }

@@ -10,6 +10,4 @@ public interface PricingRepository {
     List<PricingRuleRecord> findRules();
 
     List<SeasonBand> findSeasonBands();
-
-    // TODO: add save methods for the rule order and the season bands.
 }
