@@ -56,6 +56,19 @@ public class PricingService {
         return account.tier();
     }
 
+    private int ageFor(TripQuery trip, SessionUser user) {
+        if (user == null || user.role().isStaff()) {
+            return 30; // as the normal price
+        }
+        Account account = accounts.findById(user.id());
+        // user donsn't sign in or invalid status
+        if (account == null || account.tier() == null) {
+            return 30;
+        }
+
+        return Period.between(account.dateOfBirth(), trip.from().toLocalDate()).getYears();
+    }
+
     private final PricingRepository repository;
     private final AccountRepository accounts;
     private final PricingPipeline pipeline;
@@ -90,7 +103,7 @@ public class PricingService {
 
     public Quote quote(QuoteRequest request, SessionUser user) {
         PricingContext ctx = new PricingContext(request.trip(), request.classId(),
-                request.protectionId(), request.addonIds(), tierFor(user));
+                request.protectionId(), request.addonIds(), tierFor(user), ageFor(request.trip(), user));
     
         // calculate the final price by applying the rule pipeline
         RuleResult result = pipeline.run(plugins(), ctx);
@@ -107,7 +120,7 @@ public class PricingService {
     
     public Quote simulate(SimulateRequest request) {
         PricingContext ctx = new PricingContext(request.trip(), request.classId(),
-                request.protectionId(), request.addonIds(), request.tier());
+                request.protectionId(), request.addonIds(), request.tier(), 30);
     
         RuleResult result = pipeline.run(plugins(), ctx);
         return buildQuote(request.trip(), result.lines(), result.newTotal());   // 员工模拟器显示全部行
