@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+
 @RestController
 @RequestMapping("/api/staff")
 public class FleetController {
@@ -32,6 +33,7 @@ public class FleetController {
         this.fleet = fleet;
     }
 
+   
     @GetMapping("/fleet")
     public FleetResponse list(@RequestParam String location,
                               @RequestParam(required = false) String status,
@@ -51,11 +53,13 @@ public class FleetController {
         return fleet.add(body, staff);
     }
 
+  
     @GetMapping("/fleet/{unit}")
     public VehicleDetail detail(@PathVariable String unit, HttpServletRequest request) {
         Auth.requireStaff(request);
         return fleet.detail(unit);
     }
+
 
     @PatchMapping("/fleet/{unit}/status")
     public Vehicle changeStatus(@PathVariable String unit, @Valid @RequestBody ChangeStatusRequest body,
@@ -64,6 +68,7 @@ public class FleetController {
         return fleet.changeStatus(unit, body.status(), body.reason(), staff);
     }
 
+  
     @GetMapping("/vin/{vin}")
     public VinDecodeResponse decodeVin(@PathVariable String vin, HttpServletRequest request) {
         Auth.requireStaff(request);

@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class D1VehicleRepository implements VehicleRepository {
 
-    // CASE is SQL's if / else-if: the first matching WHEN wins.
     private static final String SELECT = """
             SELECT v.unit, v.vin, v.plate, v.class_id, v.branch_code, v.model, v.year, v.odometer_km, v.home_spot,
                    CASE
@@ -35,7 +34,7 @@ public class D1VehicleRepository implements VehicleRepository {
     @Override
     public List<VehicleRecord> findByBranch(String branchCode) {
         List<VehicleRecord> vehicles = new ArrayList<>();
-        for (Row row : db.query(SELECT + "WHERE v.branch_code = ? ORDER BY v.unit", branchCode)) {
+        for (Row row : db.query(SELECT + " WHERE v.branch_code = ? ORDER BY v.unit", branchCode)) {
             vehicles.add(toVehicle(row));
         }
         return vehicles;
@@ -43,8 +42,72 @@ public class D1VehicleRepository implements VehicleRepository {
 
     @Override
     public VehicleRecord findByUnit(String unit) {
-        Row row = db.queryOne(SELECT + "WHERE v.unit = ?", unit);
+        Row row = db.queryOne(SELECT + " WHERE v.unit = ?", unit);
         return row == null ? null : toVehicle(row);
+    }
+
+    @Override
+    public VehicleRecord findByPlate(String plate) {
+        Row row = db.queryOne(SELECT + " WHERE v.plate = ? COLLATE NOCASE", plate);
+        return row == null ? null : toVehicle(row);
+    }
+
+    @Override
+    public String nextUnit(String branchCode) {
+        Row row = db.queryOne(
+                "SELECT unit FROM vehicles WHERE branch_code = ? ORDER BY unit DESC LIMIT 1",
+                branchCode);
+        int next = 1;
+        if (row != null) {
+            String unit = row.text("unit");
+            int dash = unit.lastIndexOf('-');
+            if (dash >= 0 && dash < unit.length() - 1) {
+                try {
+                    next = Integer.parseInt(unit.substring(dash + 1)) + 1;
+                } catch (NumberFormatException ignored) {
+                    next = 1;
+                }
+            }
+        }
+        return branchCode + "-" + String.format("%04d", next);
+    }
+
+    @Override
+    public void save(VehicleRecord vehicle) {
+        db.query("""
+                INSERT INTO vehicles
+                    (unit, vin, plate, class_id, branch_code, model, year, status, odometer_km, home_spot)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(unit) DO UPDATE SET
+                    vin = excluded.vin,
+                    plate = excluded.plate,
+                    class_id = excluded.class_id,
+                    branch_code = excluded.branch_code,
+                    model = excluded.model,
+                    year = excluded.year,
+                    status = excluded.status,
+                    odometer_km = excluded.odometer_km,
+                    home_spot = excluded.home_spot
+                """,
+                vehicle.unit(),
+                vehicle.vin(),
+                vehicle.plate(),
+                vehicle.classId().json(),
+                vehicle.branchCode(),
+                vehicle.model(),
+                vehicle.year(),
+                storedStatus(vehicle.status()),
+                vehicle.odometerKm(),
+                vehicle.homeSpot());
+    }
+
+  
+    private static String storedStatus(VehicleStatus status) {
+        return switch (status) {
+            case MAINTENANCE -> "maintenance";
+            case RETIRED -> "retired";
+            case AVAILABLE, RESERVED, ON_RENT -> "available";
+        };
     }
 
     private static VehicleRecord toVehicle(Row row) {

@@ -13,12 +13,12 @@ import org.roam.rental.catalog.ClassId;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-/** Request/response shapes of the staff fleet endpoints; field names match docs/openapi.yaml. */
+
 public final class FleetDtos {
 
     private FleetDtos() {}
 
-    /** reason is required when moving to maintenance. */
+
     public record ChangeStatusRequest(@NotNull VehicleStatus status, String reason) {}
 
     public record CreateVehicleRequest(
@@ -30,10 +30,10 @@ public final class FleetDtos {
             boolean availableImmediately,
             @NotBlank(message = "Pick one of your branches.") String location) {}
 
-    /** counts: per status for the whole branch, keys are the lowercase status names. */
+    
     public record FleetResponse(Location location, Map<String, Integer> counts, List<Vehicle> vehicles, String nextCursor, int total) {}
 
-    /** One physical car. note is a short status line, e.g. "Lot B · Bay 14" or "Due back Oct 18". odometer in km. */
+    
     public record Vehicle(
             String unit,
             String model,
@@ -52,7 +52,7 @@ public final class FleetDtos {
         }
     }
 
-    /** A {@link Vehicle} plus VIN, service info, history and (in maintenance) its repair ticket. */
+    
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record VehicleDetail(
             @JsonUnwrapped Vehicle vehicle,
@@ -62,7 +62,7 @@ public final class FleetDtos {
             Repair repair,
             List<HistoryEntry> history) {
 
-        /** state: done | current | todo. */
+    
         public record Step(String label, String detail, String state) {}
 
         public record Repair(String id, String readyBy, String note, List<Step> steps) {}
