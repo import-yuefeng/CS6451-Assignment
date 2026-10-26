@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import org.roam.rental.pricing.PricingDtos.QuoteLine;
@@ -37,7 +38,7 @@ public class LengthRateRule implements PricingRule {
                 return new RuleResult(List.of(line), runningTotal);
         } else if (days >= 3 && days <= 6) { // 0.95x
                 var multiply = BigDecimal.valueOf(0.95);
-                BigDecimal newTotal = runningTotal.multiply(multiply);
+                BigDecimal newTotal = runningTotal.multiply(multiply).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal amount = newTotal.subtract(runningTotal);
                 QuoteLine line = new QuoteLine(
                         this.id(),
@@ -51,7 +52,7 @@ public class LengthRateRule implements PricingRule {
 
         // days >= 7 => 0.9x
         var multiply = BigDecimal.valueOf(0.90);
-        BigDecimal newTotal = runningTotal.multiply(multiply);
+        BigDecimal newTotal = runningTotal.multiply(multiply).setScale(2, RoundingMode.HALF_UP);
         BigDecimal amount = newTotal.subtract(runningTotal);
         QuoteLine line = new QuoteLine(
                 this.id(),

@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import org.roam.rental.catalog.CatalogRepository;
@@ -43,7 +44,7 @@ public class YoungRateRule implements PricingRule {
         }
         if (age >= 21 && age <= 24) { // add extra 25 euros per day
                 BigDecimal extraFee = BigDecimal.valueOf(25);
-                BigDecimal newTotal = runningTotal.add(extraFee.multiply(days));
+                BigDecimal newTotal = runningTotal.add(extraFee.multiply(days)).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal amount = newTotal.subtract(runningTotal);
                 QuoteLine line = new QuoteLine(
                         this.id(),

@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -40,7 +41,7 @@ public class AddonRateRule implements PricingRule {
         String protection_id = ctx.protectionId();
         for (Protection p : protections) {
             if (p.id().equals(protection_id)) {
-                BigDecimal amount = p.perDay().multiply(BigDecimal.valueOf(days));
+                BigDecimal amount = p.perDay().multiply(BigDecimal.valueOf(days)).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal newTotal = runningTotal.add(amount);
 
                 QuoteLine line = new QuoteLine(
@@ -68,7 +69,7 @@ public class AddonRateRule implements PricingRule {
 
                 var addonService = addonById.get(id);
 
-                BigDecimal amount = addonService.perDay().multiply(BigDecimal.valueOf(days));
+                BigDecimal amount = addonService.perDay().multiply(BigDecimal.valueOf(days)).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal newTotal = runningTotal.add(amount);
 
                 QuoteLine line = new QuoteLine(

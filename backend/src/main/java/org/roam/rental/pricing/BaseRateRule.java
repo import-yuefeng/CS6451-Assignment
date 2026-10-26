@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +31,7 @@ public class BaseRateRule implements PricingRule {
         for (VehicleClassRecord car : catalog.findVehicleClasses()) {
             if (car.id().equals(ctx.classId())) {
                 int days = ctx.days();
-                BigDecimal amount = car.basePerDay().multiply(BigDecimal.valueOf(days));
+                BigDecimal amount = car.basePerDay().multiply(BigDecimal.valueOf(days)).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal newTotal = runningTotal.add(amount);
 
                 QuoteLine line = new QuoteLine(

@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import org.roam.rental.catalog.CatalogRepository;
@@ -38,7 +39,7 @@ public class LoyaltyRateRule implements PricingRule {
 
         } else if (userTier == LoyaltyTier.SILVER) { // 0.95
                 var multiply = BigDecimal.valueOf(0.95);
-                BigDecimal newTotal = runningTotal.multiply(multiply);
+                BigDecimal newTotal = runningTotal.multiply(multiply).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal amount = newTotal.subtract(runningTotal);
                 QuoteLine line = new QuoteLine(
                         this.id(),
@@ -52,7 +53,7 @@ public class LoyaltyRateRule implements PricingRule {
 
         // gold tier 0.90
         var multiply = BigDecimal.valueOf(0.90);
-        BigDecimal newTotal = runningTotal.multiply(multiply);
+        BigDecimal newTotal = runningTotal.multiply(multiply).setScale(2, RoundingMode.HALF_UP);
         BigDecimal amount = newTotal.subtract(runningTotal);
         QuoteLine line = new QuoteLine(
                 this.id(),
