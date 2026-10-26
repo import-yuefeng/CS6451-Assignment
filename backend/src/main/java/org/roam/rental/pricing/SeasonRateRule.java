@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.time.MonthDay;
 
@@ -44,7 +45,7 @@ public class SeasonRateRule implements PricingRule {
             }
 
             if (isBand) {
-                BigDecimal newTotal = runningTotal.multiply(band.multiplier());
+                BigDecimal newTotal = runningTotal.multiply(band.multiplier()).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal amount = newTotal.subtract(runningTotal);
 
                 QuoteLine line = new QuoteLine(

@@ -1,6 +1,7 @@
 package org.roam.rental.pricing;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 import org.roam.rental.catalog.CatalogRepository;
@@ -27,7 +28,7 @@ public class TaxRateRule implements PricingRule {
         // 11.5% tax
         var tax = BigDecimal.valueOf(1.115);
 
-        BigDecimal newTotal = runningTotal.multiply(tax);
+        BigDecimal newTotal = runningTotal.multiply(tax).setScale(2, RoundingMode.HALF_UP);
         BigDecimal amount = newTotal.subtract(runningTotal);
         QuoteLine line = new QuoteLine(
                 this.id(),
