@@ -2,12 +2,18 @@ package org.roam.rental.pricing;
 
 import static org.roam.rental.common.Money.eur;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.auth.SessionUser;
+import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.pricing.PricingDtos.PluginToggle;
 import org.roam.rental.pricing.PricingDtos.PricingPlugin;
 import org.roam.rental.pricing.PricingDtos.PricingPlugin.Kind;
@@ -38,40 +44,73 @@ public class PricingService {
             "addons", new PricingPlugin("addons", "Add-ons & protection", Kind.PER_DAY, "GPS, seats, drivers, 3 cover tiers", true, false),
             "tax", new PricingPlugin("tax", "Taxes & airport fees", Kind.TAX, "By pick-up branch · 11.5%", true, false));
 
-    /** RM-48213 priced by every rule: an SUV, FRA → MUC, 4 days, Gold, GPS, basic cover. */
-    // TODO: sample until quote() runs the rules.
-    private static final Quote SAMPLE_QUOTE = new Quote("Q-SAMPLE", "EUR", List.of(
-            new QuoteLine("base", "SUV for 4 days", "€64 a day", eur(256), eur(256), QuoteLine.Kind.BASE),
-            new QuoteLine("season", "Autumn shoulder", "×1.10", eur(25.60), eur(281.60), QuoteLine.Kind.MULTIPLIER),
-            new QuoteLine("length", "4 days or more", "×0.95", eur(-14.08), eur(267.52), QuoteLine.Kind.MULTIPLIER),
-            new QuoteLine("loyalty", "You’re Gold, so you save 10%", "×0.90", eur(-26.75), eur(240.77), QuoteLine.Kind.MULTIPLIER),
-            new QuoteLine("oneway", "One-way to Munich", "FRA → MUC", eur(95), eur(335.77), QuoteLine.Kind.FEE),
-            new QuoteLine("addons", "GPS navigation", "€9 a day", eur(36), eur(371.77), QuoteLine.Kind.ADDON),
-            new QuoteLine("tax", "Taxes and airport fees", "11.5%", eur(42.75), eur(414.52), QuoteLine.Kind.TAX)),
-            eur(414.52), eur(0), eur(300), LocalDateTime.parse("2026-10-15T10:00"));
+    private LoyaltyTier tierFor(SessionUser user) {
+        if (user == null || user.role().isStaff()) {
+            return LoyaltyTier.BLUE;
+        }
+        Account account = accounts.findById(user.id());
+        // user donsn't sign in or invalid status
+        if (account == null || account.tier() == null) {
+            return LoyaltyTier.BLUE;
+        }
+        return account.tier();
+    }
 
     private final PricingRepository repository;
+    private final AccountRepository accounts;
+    private final PricingPipeline pipeline;
 
-    public PricingService(PricingRepository repository) {
+    // default deposit
+    private static final BigDecimal CARD_HOLD = eur(300);
+    // pay later service
+    private static final BigDecimal DUE_NOW = eur(0);
+
+
+    public PricingService(PricingRepository repository, PricingPipeline pipeline, AccountRepository accounts) {
         this.repository = repository;
+        this.pipeline = pipeline;
+        this.accounts = accounts;
     }
 
-    /**
-     * Price a configuration by running the enabled plug-ins in order, for the loyalty tier of {@code user}
-     * (Blue when {@code user} is null or staff). Must be fast (&lt;200 ms): the Extras page calls it on every change.
-     * Remember the quote by {@code quoteId} so {@code POST /bookings} can tell if the price moved.
-     *
-     * <p>422 for an invalid trip (same rules as availability).
-     */
-    // TODO: run the pricing plug-ins in order. Ignores the request and always returns the same sample quote.
+    // Quotes handed out, by quoteId, so a booking can check that the price did not move.
+    private final Map<String, Quote> issuedQuotes = new ConcurrentHashMap<>();
+
+    private Quote buildQuote(TripQuery trip, List<QuoteLine> lines, BigDecimal total) {
+        String quoteId = "Q-" + UUID.randomUUID().toString().toUpperCase();
+        LocalDateTime freeCancelUntil = trip.from().minusHours(24);   // 取车前 24 小时内可免费取消
+        Quote quote = new Quote(quoteId, "EUR", lines, total, DUE_NOW, CARD_HOLD, freeCancelUntil);
+        issuedQuotes.put(quoteId, quote);
+        return quote;
+    }
+
+    /** A quote this server handed out, or null when the id is unknown (used by booking for 409 price_changed). */
+    public Quote findQuote(String quoteId) {
+        return quoteId == null ? null : issuedQuotes.get(quoteId);
+    }
+
     public Quote quote(QuoteRequest request, SessionUser user) {
-        return SAMPLE_QUOTE;
+        PricingContext ctx = new PricingContext(request.trip(), request.classId(),
+                request.protectionId(), request.addonIds(), tierFor(user));
+    
+        // calculate the final price by applying the rule pipeline
+        RuleResult result = pipeline.run(plugins(), ctx);
+    
+        List<QuoteLine> visible = new ArrayList<>();
+        for (QuoteLine line : result.lines()) {
+            // remove skipped line
+            if (line.kind() != QuoteLine.Kind.SKIPPED) {
+                visible.add(line);
+            }
+        }
+        return buildQuote(request.trip(), visible, result.newTotal());
     }
-
-    /** Same as {@link #quote} for the tier in the request, but disabled plug-ins appear as {@code kind: skipped} lines. */
-    // TODO: the staff simulator.
+    
     public Quote simulate(SimulateRequest request) {
-        return SAMPLE_QUOTE;
+        PricingContext ctx = new PricingContext(request.trip(), request.classId(),
+                request.protectionId(), request.addonIds(), request.tier());
+    
+        RuleResult result = pipeline.run(plugins(), ctx);
+        return buildQuote(request.trip(), result.lines(), result.newTotal());   // 员工模拟器显示全部行
     }
 
     /** The pipeline in execution order: the order and on/off state come from the database. */

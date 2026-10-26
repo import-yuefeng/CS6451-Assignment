@@ -1,7 +1,8 @@
 package org.roam.rental.customer;
 
 import java.time.LocalDate;
-import java.time.Period;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,6 +16,9 @@ import org.roam.rental.customer.CustomerDtos.CustomersResponse;
 import org.roam.rental.customer.CustomerDtos.Driver;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
+import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Fix;
+import org.roam.rental.customer.eligibility.EligibilityChain;
+import org.roam.rental.customer.eligibility.EligibilityContext;
 import org.roam.rental.customer.CustomerDtos.LicenseUploadResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,14 +43,54 @@ public class CustomerService {
      * </ul>
      * When not eligible, also fill heldUntil, headline, explanation and fixes (upload_license / change_driver / call).
      */
-    // TODO: run the four checks. Always answers "all passed".
     public EligibilityResponse checkEligibility(Driver driver, TripQuery trip, SessionUser user) {
-        List<Check> checks = List.of(
-                new Check("age", "Age", CheckStatus.PASS, "25 or older, so no young-driver fee"),
-                new Check("license", "Driver’s license", CheckStatus.PASS, "Germany · valid until 2029-03"),
-                new Check("history", "Rental history", CheckStatus.PASS, "No issues on record"),
-                new Check("payment", "Payment card", CheckStatus.PASS, "Visa ending 4417 can cover the €300 hold"));
-        return new EligibilityResponse(true, checks, null, null, null, null);
+        CustomerRecord customer = user == null ? null : repository.findById(user.id());
+        EligibilityContext context = new EligibilityContext(
+                LocalDate.parse(driver.dateOfBirth()), YearMonth.parse(driver.licenseExpiry()), trip.from(), trip.to(),
+                customer != null && customer.blocked(), customer == null ? null : customer.blockReason(),
+                customer != null && customer.cardOnFile());
+
+        List<Check> checks = EligibilityChain.runAll(context);
+        if (EligibilityChain.isEligible(checks)) {
+            return EligibilityResponse.ok(checks);
+        }
+        Check failed = checks.stream().filter(c -> c.status() == CheckStatus.FAIL).findFirst().orElseThrow();
+        return new EligibilityResponse(false, checks, trip.from().minusHours(24), headline(failed),
+                explanation(failed), fixesFor(failed));
+    }
+
+    private static String headline(Check failed) {
+        return switch (failed.id()) {
+            case "license" -> "We couldn’t confirm your license yet";
+            case "age" -> "The main driver has to be 21 or older";
+            case "history" -> "We can’t take this booking online";
+            default -> "We need a card for the €300 hold";
+        };
+    }
+
+    private static String explanation(Check failed) {
+        return switch (failed.id()) {
+            case "license" -> "The license on file has expired. That’s usually just a renewal that hasn’t reached us. "
+                    + "Pick whichever of these is easiest. Your car and price stay the same.";
+            case "age" -> "Someone aged 21 or older can be the main driver instead. The price stays the same.";
+            case "history" -> "There is a note on your account. Our team can sort it out with you by phone.";
+            default -> "Add a card that can take a €300 hold, or call us and we will help.";
+        };
+    }
+
+    /** The buttons the UI offers for the first failed check. */
+    private static List<Fix> fixesFor(Check failed) {
+        Fix upload = new Fix("upload_license", "Upload your renewed license",
+                "A photo of the new card or the paper extension works. Takes about 2 minutes.", "Upload photo");
+        Fix changeDriver = new Fix("change_driver", "Let someone else drive",
+                "Swap the main driver to another person aged 21+. The price stays the same.", "Change driver");
+        Fix call = new Fix("call", "Talk to a person",
+                "Our team can check it by phone, every day 6:00–23:00.", "Call +49 69 5550 0199");
+        return switch (failed.id()) {
+            case "license" -> List.of(upload, changeDriver, call);
+            case "age" -> List.of(changeDriver, call);
+            default -> List.of(call);
+        };
     }
 
     /**
@@ -82,16 +126,20 @@ public class CustomerService {
         return toCustomer(customer);
     }
 
-    // TODO: the four checks are placeholders: licence and age always pass; history and payment
-    // only show the stored flags. Replace them with the real eligibility checks.
+    /** The staff view runs the same chain, for a one-day trip starting now. */
     private static Customer toCustomer(CustomerRecord c) {
-        int age = Period.between(c.dateOfBirth(), LocalDate.now()).getYears();
-        Checks checks = new Checks(
-                new CustomerCheck(CheckStatus.PASS, "to " + c.licenseExpiry()),
-                new CustomerCheck(CheckStatus.PASS, String.valueOf(age)),
-                c.blocked() ? new CustomerCheck(CheckStatus.FAIL, "Blocked") : new CustomerCheck(CheckStatus.PASS, "Clear"),
-                c.cardOnFile() ? new CustomerCheck(CheckStatus.PASS, "Card on file") : new CustomerCheck(CheckStatus.FAIL, "No card"));
+        LocalDateTime now = LocalDateTime.now();
+        List<Check> results = EligibilityChain.runAll(new EligibilityContext(c.dateOfBirth(),
+                YearMonth.parse(c.licenseExpiry()), now, now.plusDays(1), c.blocked(), c.blockReason(), c.cardOnFile()));
+        Checks checks = new Checks(summary(results, "license"), summary(results, "age"), summary(results, "history"),
+                summary(results, "payment"));
+        String result = c.blocked() ? "blocked" : EligibilityChain.isEligible(results) ? "eligible" : "review";
         return new Customer(c.id(), c.firstName() + " " + c.lastName(), c.tier(), c.since(), c.rentals(), checks,
-                c.blocked() ? "blocked" : "eligible", c.blockReason(), List.of());
+                result, c.blockReason(), List.of());
+    }
+
+    private static CustomerCheck summary(List<Check> results, String id) {
+        Check check = results.stream().filter(r -> r.id().equals(id)).findFirst().orElseThrow();
+        return new CustomerCheck(check.status(), check.detail());
     }
 }

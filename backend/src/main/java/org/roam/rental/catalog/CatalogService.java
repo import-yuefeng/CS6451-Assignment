@@ -1,7 +1,6 @@
 package org.roam.rental.catalog;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +12,6 @@ import org.roam.rental.catalog.CatalogDtos.Catalog.Policy;
 import org.roam.rental.catalog.CatalogDtos.Location;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.catalog.CatalogDtos.VehicleClass;
-import org.roam.rental.common.ApiException;
 import org.springframework.stereotype.Service;
 
 /** What can be rented where. Public; the caller may be signed out. */
@@ -46,24 +44,8 @@ public class CatalogService {
      * ("Return has to be after pick-up."), driverAge &lt; 21 ("Drivers must be 21 or older.").
      */
     public AvailabilityResponse availability(TripQuery trip) {
-        if (!trip.to().isAfter(trip.from())) {
-            throw ApiException.invalid("Some trip details need a look.", Map.of("to", "Return has to be after pick-up."));
-        }
-        if (trip.driverAge() < 21) {
-            throw ApiException.invalid("Some trip details need a look.", Map.of("age", "Customer' age is lower than 21."));
-        }
-
-        Location loc = this.repository.findLocation(trip.pickup());
-        if (loc == null) {
-            throw ApiException.invalid("Some trip details need a look.", Map.of("pickup", "The location is not exited."));
-        }
-
-        long minutes = Duration.between(trip.from(), trip.to()).toMinutes();
-        int days = (int) Math.ceil(minutes / 1440.0);
-
-        // the minimum rented value is 1
-        if (days == 0) days = 1;
-
+        TripRules.validate(trip, repository);
+        int days = TripRules.days(trip);
 
         Map<String, Integer> power = new LinkedHashMap<>();
 
