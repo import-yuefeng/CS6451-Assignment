@@ -28,7 +28,7 @@ public class BaseRateRule implements PricingRule {
     public RuleResult apply(PricingContext ctx, BigDecimal runningTotal) {
 
         for (VehicleClassRecord car : catalog.findVehicleClasses()) {
-            if (car.id() == ctx.classId()) {
+            if (car.id().equals(ctx.classId())) {
                 int days = ctx.days();
                 BigDecimal amount = car.basePerDay().multiply(BigDecimal.valueOf(days));
                 BigDecimal newTotal = runningTotal.add(amount);

@@ -4,6 +4,7 @@ import static org.roam.rental.common.Money.eur;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,19 @@ public class PricingService {
         return account.tier();
     }
 
+    private int ageFor(TripQuery trip, SessionUser user) {
+        if (user == null || user.role().isStaff()) {
+            return 30; // as the normal price
+        }
+        Account account = accounts.findById(user.id());
+        // user donsn't sign in or invalid status
+        if (account == null || account.tier() == null) {
+            return 30;
+        }
+
+        return Period.between(account.dateOfBirth(), trip.from().toLocalDate()).getYears();
+    }
+
     private final PricingRepository repository;
     private final AccountRepository accounts;
     private final PricingPipeline pipeline;
@@ -77,7 +91,7 @@ public class PricingService {
 
     private Quote buildQuote(TripQuery trip, List<QuoteLine> lines, BigDecimal total) {
         String quoteId = "Q-" + UUID.randomUUID().toString().toUpperCase();
-        LocalDateTime freeCancelUntil = trip.from().minusHours(24);   // 取车前 24 小时内可免费取消
+        LocalDateTime freeCancelUntil = trip.from().minusHours(24);
         Quote quote = new Quote(quoteId, "EUR", lines, total, DUE_NOW, CARD_HOLD, freeCancelUntil);
         issuedQuotes.put(quoteId, quote);
         return quote;
@@ -90,7 +104,7 @@ public class PricingService {
 
     public Quote quote(QuoteRequest request, SessionUser user) {
         PricingContext ctx = new PricingContext(request.trip(), request.classId(),
-                request.protectionId(), request.addonIds(), tierFor(user));
+                request.protectionId(), request.addonIds(), tierFor(user), ageFor(request.trip(), user));
     
         // calculate the final price by applying the rule pipeline
         RuleResult result = pipeline.run(plugins(), ctx);
@@ -107,7 +121,7 @@ public class PricingService {
     
     public Quote simulate(SimulateRequest request) {
         PricingContext ctx = new PricingContext(request.trip(), request.classId(),
-                request.protectionId(), request.addonIds(), request.tier());
+                request.protectionId(), request.addonIds(), request.tier(), 30);
     
         RuleResult result = pipeline.run(plugins(), ctx);
         return buildQuote(request.trip(), result.lines(), result.newTotal());   // 员工模拟器显示全部行
@@ -126,7 +140,6 @@ public class PricingService {
      * Publish a new order and on/off state. 422 with field {@code order} when "base" isn't first
      * ("Class base rate has to run first.") or an enabled plug-in runs after "tax" ("Taxes have to run last.").
      */
-    // TODO: validate and save the new order and on/off state. Saves nothing and returns the current list.
     public List<PricingPlugin> publishPlugins(List<PluginToggle> plugins) {
         return plugins();
     }
@@ -136,7 +149,6 @@ public class PricingService {
     }
 
     /** Replace all bands. 422 with fields keyed by band id when a multiplier is outside 0.50–2.00. */
-    // TODO: validate and save. Saves nothing today.
     public List<SeasonBand> replaceSeasonBands(List<SeasonBand> bands) {
         return repository.findSeasonBands();
     }

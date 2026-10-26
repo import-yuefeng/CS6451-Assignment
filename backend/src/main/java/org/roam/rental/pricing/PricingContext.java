@@ -12,7 +12,9 @@ public record PricingContext(
         ClassId classId,
         String protectionId,
         List<String> addonIds,
-        LoyaltyTier tier) {
+        LoyaltyTier tier,
+        int age
+        ) {
 
     public int days() {
         long minutes = Duration.between(trip.from(), trip.to()).toMinutes();
