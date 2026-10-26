@@ -21,6 +21,7 @@ import org.roam.rental.fleet.FleetDtos.VehicleDetail.Step;
 import org.roam.rental.fleet.FleetDtos.VinDecodeResponse;
 import org.springframework.stereotype.Service;
 
+/*this is the fleet board rules: list,add, vehicle identification number VIN check, and moving a car between columns. */
 @Service
 public class FleetService {
 
@@ -34,7 +35,7 @@ public class FleetService {
         this.catalog = catalog;
     }
 
- 
+    /*this counts every car at the branch. Page is the cars that match selected filters. */
     public FleetResponse list(String location, String status, String classId, String search,
                               String cursor, Integer limit, SessionUser staff) {
         requireBranch(location);
@@ -71,7 +72,7 @@ public class FleetService {
         return new FleetResponse(catalog.findLocation(location), counts, page, nextCursor, matching.size());
     }
 
-    
+    /*A car in the shop gets a repair note. There's no repair table - therefore, the note is built here. */
     public VehicleDetail detail(String unit) {
         VehicleRecord record = find(unit);
         Vehicle vehicle = toVehicle(record, classes());
@@ -82,6 +83,8 @@ public class FleetService {
         return new VehicleDetail(vehicle, record.vin(), record.homeSpot(), nextService(record), repair, List.of());
     }
 
+    /* this moves a car on the board. A retired car stays retired. A car on rent must be checked in via bookings. 
+    Reserved and on rent cant be set from here. Maintenance needs to have a reason. */
     public Vehicle changeStatus(String unit, VehicleStatus status, String reason, SessionUser staff) {
         VehicleRecord current = find(unit);
         if (current.status() == VehicleStatus.RETIRED) {
@@ -104,12 +107,12 @@ public class FleetService {
         return toVehicle(updated, classes()).withStatus(status, note);
     }
 
-   
+    /* This accepts 17 characters and  suggests a class and year. */
     public VinDecodeResponse decodeVin(String vin) {
-        String normalised = vin == null ? "" : vin.trim().toUpperCase();
+        String normalised = vin == null ? "" : vin.toUpperCase();
         if (!isVin(normalised)) {
             throw ApiException.invalid("Check the VIN.", Map.of(
-                    "vin", "A VIN is 17 letters or digits, without I, O or Q."));
+                    "vin", "A VIN is 17 letters or digits"));
         }
         ClassId classId = suggestClass(normalised);
         VehicleClassRecord vehicleClass = classes().get(classId);
@@ -117,7 +120,7 @@ public class FleetService {
                 vehicleClass.seats(), vehicleClass.bags(), vehicleClass.imageUrl());
     }
 
-  
+    /* this adds a car. Ready now uses AvailableVehicleCreator. */
     public Vehicle add(CreateVehicleRequest request, SessionUser staff) {
         requireBranch(request.location());
         if (!classes().containsKey(request.classId())) {
@@ -147,7 +150,7 @@ public class FleetService {
         return vehicle;
     }
 
- 
+    /*403 happens when the branch isn't in the catalogue. */
     private void requireBranch(String location) {
         Location branch = catalog.findLocation(location);
         if (branch == null) {
@@ -169,11 +172,13 @@ public class FleetService {
                 v.homeSpot(), v.odometerKm(), vehicleClass.imageUrl(), vehicleClass.power() == Power.ELECTRIC);
     }
 
+    /*Next service is the following 15000 km mark. */
     private static String nextService(VehicleRecord record) {
         int boundary = ((record.odometerKm() / 15000) + 1) * 15000;
         return "Service at " + String.format("%,d", boundary) + " km";
     }
 
+    /*the cursor is a num of cars to skip. A missing or bad cursor starts at first car. */
     private static int offset(String cursor) {
         if (cursor == null || cursor.isBlank()) {
             return 0;
@@ -200,25 +205,37 @@ public class FleetService {
         return true;
     }
 
-
+    /*model year is character 10 of the VIN. numbers 1–9 are 2001–2009. The letters start at 2010. */
     private static int modelYear(String vin) {
         char code = vin.charAt(9);
         if (code >= '1' && code <= '9') {
             return 2000 + (code - '0');
         }
-        String letters = "ABCDEFGHJKLMNPRSTVWXY";
+
+         String letters = "ABCDEFGHJKLMNPRSTVWXY";
         int index = letters.indexOf(code);
         return index < 0 ? 2020 : 2010 + index;
     }
 
+
+
+    /*the first three chars suggest the class. */
     private static ClassId suggestClass(String vin) {
         String wmi = vin.substring(0, 3);
+     
+     
         if (wmi.startsWith("5TD") || wmi.startsWith("JTM") || wmi.startsWith("JT")) {
             return ClassId.SUV;
+       
         }
+       
         if (wmi.startsWith("WBA") || wmi.startsWith("WBS")) {
             return ClassId.PREMIUM;
         }
+       
+       
         return ClassId.COMPACT;
     }
+
+
 }
