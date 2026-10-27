@@ -10,7 +10,6 @@ import org.roam.rental.booking.BookingDtos.InspectionResult;
 import org.roam.rental.booking.BookingDtos.StaffBookingDetail;
 import org.roam.rental.booking.BookingDtos.StaffBookingsResponse;
 import org.roam.rental.booking.BookingDtos.UpdateBookingRequest;
-import org.roam.rental.payment.PaymentDtos.Ledger;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -62,12 +61,6 @@ public class BookingController {
         return bookings.cancel(ref, customer);
     }
 
-    @GetMapping("/bookings/{ref}/payments")
-    public Ledger payments(@PathVariable String ref, HttpServletRequest request) {
-        SessionUser customer = Auth.requireCustomer(request);
-        return bookings.payments(ref, customer);
-    }
-
     // ---- staff ----
 
     @GetMapping("/staff/bookings")
@@ -82,12 +75,6 @@ public class BookingController {
     public StaffBookingDetail staffDetail(@PathVariable String ref, HttpServletRequest request) {
         Auth.requireStaff(request);
         return bookings.staffDetail(ref);
-    }
-
-    @GetMapping("/staff/bookings/{ref}/payments")
-    public Ledger staffPayments(@PathVariable String ref, HttpServletRequest request) {
-        Auth.requireStaff(request);
-        return bookings.staffPayments(ref);
     }
 
     @PostMapping("/staff/bookings/{ref}/checkout")

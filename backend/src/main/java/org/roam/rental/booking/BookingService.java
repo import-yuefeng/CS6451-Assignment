@@ -43,7 +43,6 @@ import org.roam.rental.booking.state.BookingState;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.customer.CustomerService;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
-import org.roam.rental.payment.PaymentDtos.Ledger;
 import org.roam.rental.payment.PaymentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -140,11 +139,6 @@ public class BookingService {
         return toBooking(findOwn(ref, customer));
     }
 
-    /** The card history of a customer's own booking. */
-    public Ledger payments(String ref, SessionUser customer) {
-        return payments.ledger(findOwn(ref, customer).ref());
-    }
-
     /**
      * Change protection, add-ons or return time and re-price. 409 unless reserved.
      */
@@ -205,11 +199,6 @@ public class BookingService {
         BookingState next = BookingState.of(find(ref).status()).checkout();
         bookings.saveStatus(ref, next.status());
         return new CheckoutResponse(ref, next.stage());
-    }
-
-    /** The card history of any booking. 404 unknown. */
-    public Ledger staffPayments(String ref) {
-        return payments.ledger(find(ref).ref());
     }
 
     /** Key use case "Close a returned car", step 2: price the return without side effects. */
