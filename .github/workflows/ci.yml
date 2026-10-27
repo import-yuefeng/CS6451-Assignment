@@ -43,3 +43,34 @@ jobs:
           cache: maven
       # Compile, run the tests that need no database, and package. Tests tagged "db" run locally.
       - run: ./mvnw -B verify -DexcludedGroups=db
+
+  # Code quality scan. Needs the SONAR_TOKEN secret; skipped when it is missing (e.g. PRs from forks).
+  sonarqube:
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.SONAR_TOKEN != ''
+        with:
+          fetch-depth: 0 # full history so Sonar can blame lines and spot new code
+      - uses: actions/setup-java@v6
+        if: env.SONAR_TOKEN != ''
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      # Sonar reads the compiled classes and the JaCoCo coverage report from this build.
+      - name: Build backend with coverage
+        if: env.SONAR_TOKEN != ''
+        working-directory: backend
+        run: ./mvnw -B verify dependency:copy-dependencies -DexcludedGroups=db
+      - name: SonarQube scan
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0
+        env:
+          # SonarQube Cloud: leave the variable unset. Self-hosted: set it to your server URL.
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+        with:
+          args: >
+            ${{ vars.SONAR_ORGANIZATION && format('-Dsonar.organization={0}', vars.SONAR_ORGANIZATION) || '' }}
