@@ -112,7 +112,7 @@ public class FleetService {
         String normalised = vin == null ? "" : vin.toUpperCase();
         if (!isVin(normalised)) {
             throw ApiException.invalid("Check the VIN.", Map.of(
-                    "vin", "A VIN is 17 letters or digits"));
+                    "vin", "A VIN is 17 letters or digits, without I, O or Q."));
         }
         ClassId classId = suggestClass(normalised);
         VehicleClassRecord vehicleClass = classes().get(classId);
