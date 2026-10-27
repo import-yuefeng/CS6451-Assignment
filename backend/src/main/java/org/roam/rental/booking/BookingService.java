@@ -43,13 +43,15 @@ import org.roam.rental.booking.state.BookingState;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.customer.CustomerService;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
+import org.roam.rental.payment.PaymentDtos.Ledger;
+import org.roam.rental.payment.PaymentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
  * The booking subsystem (control class): the rental lifecycle reserved → picked up → returned → closed.
  * The lifecycle rules live in the State classes, new bookings come from the {@link BookingFactory},
- * prices from the pricing pipeline and the return charges from {@link ReturnCharges}.
+ * prices from the pricing pipeline, the return charges from {@link ReturnCharges} and the card from {@link PaymentService}.
  */
 @Service
 public class BookingService {
@@ -64,10 +66,12 @@ public class BookingService {
     private final PricingService pricing;
     private final BookingFactory factory;
     private final ReturnCharges returnCharges;
+    private final PaymentService payments;
 
     public BookingService(BookingRepository bookings, CatalogRepository catalog, CatalogService catalogService,
                           CustomerRepository customers, CustomerService customerService, PricingService pricing,
-                          BookingFactory factory, ReturnCharges returnCharges) {
+                          BookingFactory factory, ReturnCharges returnCharges,
+                          PaymentService payments) {
         this.bookings = bookings;
         this.catalog = catalog;
         this.catalogService = catalogService;
@@ -76,6 +80,7 @@ public class BookingService {
         this.pricing = pricing;
         this.factory = factory;
         this.returnCharges = returnCharges;
+        this.payments = payments;
     }
 
     // ---- customer ----
@@ -119,19 +124,25 @@ public class BookingService {
             throw new ApiException(HttpStatus.CONFLICT, "price_changed", message, null, fresh);
         }
 
-        // 3. hold a car and create the booking through the factory
+        // 3. hold a car, create the booking through the factory and put the €300 hold on the card
         FreeUnit unit = bookings.findFreeUnit(trip.pickup(), request.classId(), trip.from(), trip.to());
         if (unit == null) {
             throw ApiException.conflict("sold_out", "Sorry, that class just sold out at this branch.");
         }
         BookingRecord booking = factory.createBooking(customer, request, fresh, unit);
         bookings.insert(booking);
+        payments.hold(booking.ref());
         return toBooking(find(booking.ref()));
     }
 
     /** A customer only sees their own bookings: anyone else's ref is 404, not 403. */
     public Booking get(String ref, SessionUser customer) {
         return toBooking(findOwn(ref, customer));
+    }
+
+    /** The card history of a customer's own booking. */
+    public Ledger payments(String ref, SessionUser customer) {
+        return payments.ledger(findOwn(ref, customer).ref());
     }
 
     /**
@@ -146,11 +157,12 @@ public class BookingService {
         return toBooking(booking);
     }
 
-    /** Cancel. The state decides if it is allowed (409 unless reserved). */
+    /** Cancel and release the card hold. The state decides if it is allowed (409 unless reserved). */
     public Booking cancel(String ref, SessionUser customer) {
         BookingRecord booking = findOwn(ref, customer);
         BookingState next = BookingState.of(booking.status()).cancel();
         bookings.saveStatus(ref, next.status());
+        payments.release(ref);
         return toBooking(find(ref));
     }
 
@@ -195,6 +207,11 @@ public class BookingService {
         return new CheckoutResponse(ref, next.stage());
     }
 
+    /** The card history of any booking. 404 unknown. */
+    public Ledger staffPayments(String ref) {
+        return payments.ledger(find(ref).ref());
+    }
+
     /** Key use case "Close a returned car", step 2: price the return without side effects. */
     public InspectionResult priceInspection(String ref, InspectionRequest request) {
         BookingRecord booking = find(ref);
@@ -214,6 +231,7 @@ public class BookingService {
         BookingState closed = state.close();
         InspectionResult charges = returnCharges.price(booking, request);
         bookings.saveReturn(ref, closed.status(), request.returnedAt(), charges.chargeNow());
+        payments.settle(ref, charges.chargeNow());
         return toBooking(find(ref));
     }
 
@@ -252,7 +270,7 @@ public class BookingService {
                 pickup.name(), dropoff.name(), pickup.city(), dropoff.city());
         Driver driver = new Driver(c.firstName(), c.lastName(), c.dateOfBirth().toString(), c.phone(),
                 c.licenseNumber(), null, c.licenseExpiry());
-        Quote quote = new Quote(null, "EUR", breakdown(b, driverAge, c), b.total(), eur(0), eur(300),
+        Quote quote = new Quote(null, "EUR", breakdown(b, driverAge, c), b.total(), eur(0), PaymentService.HOLD,
                 b.pickupAt().minusHours(24));
         int daysUntilPickup = (int) Math.max(0, ChronoUnit.DAYS.between(LocalDate.now(), b.pickupAt().toLocalDate()));
         return new Booking(b.ref(), b.status(), trip, catalogService.offer(vehicleClass, days(b), 0), b.unit(), driver,

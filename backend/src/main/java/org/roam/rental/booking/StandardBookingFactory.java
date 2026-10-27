@@ -16,10 +16,15 @@ public class StandardBookingFactory implements BookingFactory {
     @Override
     public BookingRecord createBooking(CustomerRecord customer, CreateBookingRequest request, Quote quote, FreeUnit unit) {
         String ref = "RM-" + (10000 + random.nextInt(90000));
-        return new BookingRecord(ref, customer.id(), customer.firstName() + " " + customer.lastName(),
-                request.classId(), unit.unit(), unit.model(),
-                request.trip().pickup(), request.trip().dropoff(), request.trip().from(), request.trip().to(),
-                request.protectionId(), BookingStatus.RESERVED, quote.total(),
-                null, null, request.addonIds());
+        return BookingRecord.builder()
+                .ref(ref)
+                .customer(customer.id(), customer.firstName() + " " + customer.lastName())
+                .vehicle(request.classId(), unit.unit(), unit.model())
+                .trip(request.trip().pickup(), request.trip().dropoff(), request.trip().from(), request.trip().to())
+                .protectionId(request.protectionId())
+                .status(BookingStatus.RESERVED)
+                .total(quote.total())
+                .addonIds(request.addonIds())
+                .build();
     }
 }
