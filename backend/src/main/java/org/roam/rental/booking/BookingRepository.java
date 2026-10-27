@@ -6,7 +6,10 @@ import java.util.List;
 
 import org.roam.rental.catalog.ClassId;
 
-// Repository pattern: the booking subsystem reads and writes bookings only through this interface.
+/**
+ * Booking persistence port. The booking subsystem depends on this contract rather than a database client;
+ * persistence adapters translate it to the backing store.
+ */
 public interface BookingRepository {
 
     /** The booking with this reference (e.g. "RM-48213"), or null. */
