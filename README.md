@@ -18,31 +18,26 @@
 
 ## Design Diagrams
 
-Source files (`.puml`) and rendered images (`.svg`) are in [`diagrams/`](diagrams/).
-
 ### 1. Use Case Diagram
-![Use Case Diagram](diagrams/use-case-diagram.svg)
+![Use Case Diagram](diagrams/hand-drawn/1-use-case.jpeg)
 
 ### 2. Package Diagram
-![Package Diagram](diagrams/package-diagram.svg)
+![Package Diagram](diagrams/hand-drawn/2-package.jpeg)
 
 ### 3. Component Diagram
-![Component Diagram](diagrams/component-diagram.svg)
+![Component Diagram](diagrams/hand-drawn/3-component.jpeg)
 
 ### 4. Class Diagram
-![Class Diagram](diagrams/class-diagram.svg)
+![Class Diagram](diagrams/hand-drawn/4-class.jpeg)
 
 ### 5. ER Diagram
-![ER Diagram](diagrams/er-diagram.svg)
+![ER Diagram](diagrams/hand-drawn/5-er.jpeg)
 
 ### 6. Communication Diagram
-![Communication Diagram](diagrams/communication-diagram.svg)
+![Communication Diagram](diagrams/hand-drawn/6-communication.jpeg)
 
-### 7. State Diagram
-![State Diagram](diagrams/state-diagram.svg)
-
-### 8. Deployment Diagram
-![Deployment Diagram](diagrams/deployment-diagram.svg)
+### 7. Deployment Diagram
+![Deployment Diagram](diagrams/hand-drawn/7-deployment.jpeg)
 
 ## Weekly Project Updates
 
