@@ -1,0 +1,29 @@
+@startuml Roam deployment
+
+!pragma layout smetana
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam node {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+}
+
+node "Browser" as browser
+node "Caddy server" as caddy {
+  artifact "React build" as dist
+}
+node "App host (JVM 21)" as host {
+  artifact "rental.jar\n(Spring Boot)" as jar
+}
+cloud "Cloudflare" {
+  database "D1" as d1
+}
+
+browser --> caddy : HTTPS
+caddy --> jar : /api
+jar --> d1 : HTTPS
+@enduml

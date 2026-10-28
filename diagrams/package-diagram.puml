@@ -1,47 +1,39 @@
 @startuml Roam packages
-' High-level packages from the current code.
-' A dashed arrow points at the package that is used.
-' Eligibility is inside customer. Booking also reads catalog directly.
+' Packages as built. A dashed arrow points at the package that is used.
 
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
-skinparam packageStyle rectangle
 skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam packageStyle rectangle
 skinparam package {
-  BorderColor #1F4E79
-  FontColor #1F4E79
   BackgroundColor white
+  FontColor #1F4E79
 }
 
-package "frontend" as FE
+rectangle "frontend (React)" as FE
 package "org.roam.rental" {
-  package "booking" as booking
-  package "fleet" as fleet
-  package "customer" as customer
-  package "auth" as auth
-  package "pricing" as pricing
-  package "catalog" as catalog
-  package "common" as common
+  package booking
+  package payment
+  package customer
+  package pricing
+  package fleet
+  package catalog
+  package common
 }
 database "Cloudflare D1" as d1
 
 FE ..> booking : HTTP /api
-booking ..> auth : session
+booking ..> payment
 booking ..> customer
 booking ..> pricing
-customer ..> pricing : tier
-customer ..> catalog
+customer ..> pricing
 pricing ..> catalog
 fleet ..> catalog
-auth ..> catalog
-catalog ..> common : repositories
-common ..> d1 : D1Client
-
-note as N
-  Fleet, customer and pricing check the session
-  the same way booking does.
-  Eligibility lives in customer.
-  Booking also reads catalog for branch and class names.
-end note
-
+catalog ..> common
+payment ..> common
+common ..> d1
 @enduml

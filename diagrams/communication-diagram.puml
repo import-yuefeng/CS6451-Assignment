@@ -1,31 +1,32 @@
 @startuml Reserve a vehicle
-' Communication diagram for the key use case Reserve a vehicle.
-' Messages are the calls BookingService.create is specified to make.
-' create() is still a stub: it does not call eligibility or pricing yet.
+' Communication diagram for Reserve a vehicle.
 
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+allowmixing
+hide empty members
 skinparam object {
-  BorderColor #1F4E79
   BackgroundColor #E8F0FA
+  BorderColor #1F4E79
 }
 
 actor ":Customer" as customer
 object ":BookingController" as controller
-object ":Auth" as auth
 object ":BookingService" as bookings
 object ":CustomerService" as customers
 object ":PricingService" as pricing
-object ":PricingRepository" as rules
-object ":BookingRepository" as saved
+object ":BookingRepository" as repo
+object ":PaymentService" as payments
 
-customer --> controller : 1. reserve(trip, class, driver, quoteId)
-controller --> auth : 1.1 requireCustomer()
-controller --> bookings : 1.2 create(request, customer)
-bookings --> customers : 1.2.1 checkEligibility(driver, trip)
-bookings --> pricing : 1.2.2 quote(request, customer)
-pricing --> rules : 1.2.2.1 findRules()
-bookings --> saved : 1.2.3 save(booking)
-
+customer --> controller : 1: reserve()
+controller --> bookings : 1.1: create()
+bookings --> customers : 1.1.1: checkEligibility()
+bookings --> pricing : 1.1.2: simulate()
+bookings --> repo : 1.1.3: findFreeUnit()\n1.1.4: insert()
+bookings --> payments : 1.1.5: hold()
 @enduml

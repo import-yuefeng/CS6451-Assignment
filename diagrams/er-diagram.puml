@@ -1,134 +1,61 @@
 @startuml Roam database
-' Entity-relationship diagram of docs/schema.sql.
-' pricing_rules and season_bands have no foreign keys.
-' Money is integer cents. reserved and on_rent are derived from bookings.
+' Main tables of docs/schema.sql.
 
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam defaultFontName Calibri
-skinparam linetype ortho
-
-entity "users" as users {
-  * id <<PK>>
-  --
-  * email
-  * password_hash
-  * role
-  * first_name
-  * last_name
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam class {
+  BackgroundColor white
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
 }
 
-entity "customers" as customers {
-  * user_id <<PK, FK>>
+entity customers {
+  * user_id <<PK>>
   --
-  * tier
-  * date_of_birth
-  * phone
-  * license_number
-  * license_expiry
-  * card_on_file
-  * blocked
-  block_reason
+  tier
+  date_of_birth
 }
-
-entity "branches" as branches {
-  * code <<PK>>
-  --
-  * name
-  * city
-}
-
-entity "vehicle_classes" as vehicle_classes {
-  * id <<PK>>
-  --
-  * name
-  * example_model
-  * image_url
-  * seats
-  * bags
-  * transmission
-  * power
-  * efficiency
-  * base_per_day
-}
-
-entity "vehicles" as vehicles {
-  * unit <<PK>>
-  --
-  * vin
-  * plate
-  * class_id <<FK>>
-  * branch_code <<FK>>
-  * model
-  * year
-  * status
-  * odometer_km
-  * home_spot
-}
-
-entity "protections" as protections {
-  * id <<PK>>
-  --
-  * name
-  * description
-  * per_day
-}
-
-entity "addons" as addons {
-  * id <<PK>>
-  --
-  * name
-  * description
-  * per_day
-}
-
-entity "bookings" as bookings {
+entity bookings {
   * ref <<PK>>
   --
-  * customer_id <<FK>>
-  * class_id <<FK>>
-  * unit <<FK>>
-  * pickup_branch <<FK>>
-  * dropoff_branch <<FK>>
-  * pickup_at
-  * return_at
-  * protection_id <<FK>>
-  * status
-  * total
-  returned_at
-  extra_charge
+  customer_id <<FK>>
+  unit <<FK>>
+  status
+  total
 }
-
-entity "booking_addons" as booking_addons {
-  * booking_ref <<PK, FK>>
-  * addon_id <<PK, FK>>
+entity vehicles {
+  * unit <<PK>>
+  --
+  class_id <<FK>>
+  branch_code <<FK>>
+  status
 }
-
-entity "pricing_rules" as pricing_rules {
+entity vehicle_classes {
   * id <<PK>>
   --
-  * position
-  * enabled
+  base_per_day
 }
-
-entity "season_bands" as season_bands {
+entity branches {
+  * code <<PK>>
+  --
+  name
+}
+entity payments {
   * id <<PK>>
   --
-  * name
-  * start_md
-  * end_md
-  * multiplier_pct
+  booking_ref <<FK>>
+  kind
+  amount
 }
 
-users ||--o| customers
 customers ||--o{ bookings
-vehicles }o--|| vehicle_classes
-vehicles }o--|| branches
-bookings }o--|| vehicle_classes
-bookings }o--|| vehicles
-bookings }o--|| branches : pick-up
-bookings }o--|| branches : drop-off
-bookings }o--|| protections
-bookings ||--o{ booking_addons
-addons ||--o{ booking_addons
+vehicles ||--o{ bookings
+vehicle_classes ||--o{ vehicles
+branches ||--o{ vehicles
+bookings ||--o{ payments
 @enduml

@@ -1,0 +1,28 @@
+@startuml Roam components
+' REST edge, business core and repository.
+
+!pragma layout smetana
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam component {
+  BackgroundColor #E8F0FA
+  BorderColor #1F4E79
+}
+
+component "React SPA" as spa
+package "Spring Boot" {
+  component "REST controllers" as rest
+  component "Business services\n(booking, payment, pricing,\ncustomer, fleet)" as core
+  component "Repositories (D1)" as repo
+}
+database "Cloudflare D1" as d1
+
+spa ..> rest : HTTP /api
+rest ..> core
+core ..> repo
+repo ..> d1 : HTTPS
+@enduml

@@ -1,109 +1,85 @@
 @startuml Roam classes
-' Domain classes taken from the current records, enums and repository interfaces.
-' Records expose their components. Strategy rule classes are not in the code yet.
+' Core business classes and the design patterns.
 
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+hide empty members
 skinparam class {
-  BorderColor #1F4E79
+  BackgroundColor white
   HeaderBackgroundColor #E8F0FA
-  FontName Calibri
+  BorderColor #1F4E79
 }
-skinparam classAttributeFontName Calibri
 
-class Account <<record>> {
-  + id: String
-  + email: String
-  + role: Role
-  + firstName: String
-  + lastName: String
+class BookingService {
+  + create()
+  + cancel()
+  + close()
 }
-note right of Account
-  Customer columns are null
-  when the role is staff or manager.
+class BookingRecord {
+  ref
+  status
+  total
+}
+abstract class BookingState {
+  + checkout()
+  + close()
+  + cancel()
+}
+class ReservedState
+class PickedUpState
+class ClosedState
+interface BookingFactory
+
+class PaymentService {
+  + hold(ref)
+  + release(ref)
+  + settle(ref, charge)
+}
+class PaymentRecord {
+  kind
+  amount
+}
+
+class PricingPipeline
+interface PricingRule {
+  + apply(ctx, total)
+}
+class BaseRateRule
+class SeasonRateRule
+class TaxRateRule
+
+abstract class EligibilityCheck {
+  + then(next)
+}
+class AgeCheck
+class LicenseCheck
+
+BookingService --> BookingFactory
+BookingService ..> BookingState
+BookingService --> PaymentService
+BookingService --> PricingPipeline
+BookingService ..> EligibilityCheck
+BookingFactory ..> BookingRecord : creates
+BookingState <|-- ReservedState
+BookingState <|-- PickedUpState
+BookingState <|-- ClosedState
+BookingRecord "1" *-- "0..*" PaymentRecord
+PaymentService ..> PaymentRecord
+PricingPipeline o-- "1..*" PricingRule
+PricingRule <|.. BaseRateRule
+PricingRule <|.. SeasonRateRule
+PricingRule <|.. TaxRateRule
+EligibilityCheck --> "0..1" EligibilityCheck : next
+EligibilityCheck <|-- AgeCheck
+EligibilityCheck <|-- LicenseCheck
+
+note bottom of PricingRule
+  pre: total >= 0
+  post: new total, rounded
 end note
-
-class CustomerRecord <<record>> {
-  + id: String
-  + tier: LoyaltyTier
-  + dateOfBirth: LocalDate
-  + licenseExpiry: String
-  + blocked: boolean
-}
-
-class BookingRecord <<record>> {
-  + ref: String
-  + customerId: String
-  + unit: String
-  + classId: ClassId
-  + status: BookingStatus
-  + total: BigDecimal
-  + addonIds: List<String>
-}
-
-class VehicleRecord <<record>> {
-  + unit: String
-  + classId: ClassId
-  + branchCode: String
-  + status: VehicleStatus
-  + odometerKm: int
-}
-
-class VehicleClassRecord <<record>> {
-  + id: ClassId
-  + name: String
-  + basePerDay: BigDecimal
-}
-
-class Location <<record>> {
-  + code: String
-  + name: String
-  + city: String
-}
-
-class PricingRuleRecord <<record>> {
-  + id: String
-  + position: int
-  + enabled: boolean
-}
-
-enum Role
-enum LoyaltyTier
-enum BookingStatus
-enum VehicleStatus
-enum ClassId
-
-interface BookingRepository {
-  + findByRef(ref: String): BookingRecord
-  --
-  pre: ref is present
-  post: that booking, or null
-}
-
-class D1BookingRepository
-class D1Client
-
-Account "1" --> "0..1" CustomerRecord : customer row
-CustomerRecord "1" --> "*" BookingRecord
-BookingRecord "*" --> "1" VehicleRecord : unit
-BookingRecord "*" --> "1" VehicleClassRecord
-VehicleRecord "*" --> "1" VehicleClassRecord
-VehicleRecord "*" --> "1" Location : branch
-BookingRecord "*" --> "1..2" Location : pickup, dropoff
-
-Account --> Role
-CustomerRecord --> LoyaltyTier
-BookingRecord --> BookingStatus
-VehicleRecord --> VehicleStatus
-VehicleClassRecord --> ClassId
-
-D1BookingRepository -|> BookingRepository
-D1BookingRepository ..> D1Client
-BookingRepository ..> BookingRecord
-
-note bottom of PricingRuleRecord
-  Order and on/off only.
-  The rule behaviour is not a class yet.
-end note
-
 @enduml

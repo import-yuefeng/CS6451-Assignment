@@ -16,6 +16,34 @@
 - Pricing subsystem
 - Booking subsystem
 
+## Design Diagrams
+
+Source files (`.puml`) and rendered images (`.svg`) are in [`diagrams/`](diagrams/).
+
+### 1. Use Case Diagram
+![Use Case Diagram](diagrams/use-case-diagram.svg)
+
+### 2. Package Diagram
+![Package Diagram](diagrams/package-diagram.svg)
+
+### 3. Component Diagram
+![Component Diagram](diagrams/component-diagram.svg)
+
+### 4. Class Diagram
+![Class Diagram](diagrams/class-diagram.svg)
+
+### 5. ER Diagram
+![ER Diagram](diagrams/er-diagram.svg)
+
+### 6. Communication Diagram
+![Communication Diagram](diagrams/communication-diagram.svg)
+
+### 7. State Diagram
+![State Diagram](diagrams/state-diagram.svg)
+
+### 8. Deployment Diagram
+![Deployment Diagram](diagrams/deployment-diagram.svg)
+
 ## Weekly Project Updates
 
 ### 25/09/2026

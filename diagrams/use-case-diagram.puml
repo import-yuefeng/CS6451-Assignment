@@ -1,99 +1,44 @@
 @startuml Roam use cases
-' Based on docs/API.md (roles and endpoint index) and the React routes.
-' Key use cases for the report: Reserve a vehicle, Close a returned car.
-' Guest can search and price without an account. Customer and Manager inherit.
+' Main use cases. Shaded ovals are the two key use cases.
 
-left to right direction
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
 skinparam usecase {
   BackgroundColor white
   BorderColor #1F4E79
-  FontName Calibri
-}
-skinparam actor {
-  BorderColor #1F4E79
-  FontName Calibri
-}
-skinparam rectangle {
-  BorderColor #1F4E79
-  FontName Calibri
 }
 
-actor Guest
 actor Customer
 actor Staff
 actor Manager
-
-Guest <|-- Customer
 Staff <|-- Manager
 
 rectangle "Roam car rental" {
-  usecase "Sign in" as Login
-  usecase "Sign out" as Logout
-  usecase "Search availability" as Search
-  usecase "Price a configuration" as Quote
+  usecase "Search and price" as Search
   usecase "Check eligibility" as Eligibility
-  usecase "Upload renewed licence" as Licence
   usecase "Reserve a vehicle" as Reserve #E8F0FA
-  usecase "View a booking" as ViewBooking
-  usecase "Change a booking" as ChangeBooking
   usecase "Cancel a booking" as Cancel
-
-  usecase "View fleet" as Fleet
-  usecase "Add a car" as AddCar
-  usecase "Decode a VIN" as Vin
-  usecase "Change vehicle status" as Status
-  usecase "View customers" as Customers
+  usecase "Manage fleet" as Fleet
   usecase "Hand over keys" as Checkout
-  usecase "Price a return" as Inspect
   usecase "Close a returned car" as Close #E8F0FA
-  usecase "Simulate a price" as Simulate
-  usecase "View pricing rules" as ViewPricing
+  usecase "Price a return" as Inspect
   usecase "Publish pricing rules" as Publish
-  usecase "Replace season bands" as Seasons
-  usecase "Unblock a customer" as Unblock
 }
 
-Guest --> Login
-Guest --> Search
-Guest --> Quote
-
-Customer --> Logout
-Customer --> Eligibility
-Customer --> Licence
+Customer --> Search
 Customer --> Reserve
-Customer --> ViewBooking
-Customer --> ChangeBooking
 Customer --> Cancel
-
-Staff --> Login
-Staff --> Logout
 Staff --> Fleet
-Staff --> AddCar
-Staff --> Status
-Staff --> Customers
 Staff --> Checkout
-Staff --> Inspect
 Staff --> Close
-Staff --> Simulate
-Staff --> ViewPricing
-
 Manager --> Publish
-Manager --> Seasons
-Manager --> Unblock
 
-Reserve ..> Quote : <<include>>
+Reserve ..> Search : <<include>>
 Reserve ..> Eligibility : <<include>>
-Licence ..> Eligibility : <<extend>>
-AddCar ..> Vin : <<include>>
 Close ..> Inspect : <<include>>
-Publish ..> Seasons : <<include>>
-
-note bottom of Reserve
-  Key use case.
-  Server re-prices and re-checks eligibility.
-  Shaded ovals are the two key use cases.
-end note
-
 @enduml

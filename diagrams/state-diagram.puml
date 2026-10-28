@@ -1,30 +1,25 @@
 @startuml Booking
-' State machine for one booking. Statuses are BookingStatus.
-' Picked up is shown as on_road on the staff board.
-' checkout, cancel and close are specified; those methods are still stubs.
+' Booking states. Transition: event [guard] / action.
 
+!pragma layout smetana
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
 skinparam state {
-  BorderColor #1F4E79
   BackgroundColor #E8F0FA
-  FontName Calibri
+  BorderColor #1F4E79
 }
 
-[*] --> Reserved : reserve
-Reserved --> Reserved : change
+state "Picked up" as PickedUp
+
+[*] --> Reserved : reserve [eligible] / hold €300
+Reserved --> Cancelled : cancel / release hold
 Reserved --> PickedUp : checkout
-PickedUp : Picked up
-PickedUp : staff: on the road
 PickedUp --> Returned : car returned
-Returned --> Closed : close
-Reserved --> Cancelled : cancel
+Returned --> Closed : close / charge extras, release hold
 Closed --> [*]
 Cancelled --> [*]
-
-note bottom
-  Inspection prices the return and does not change the status.
-  Cancel is free until 24 hours before pick-up; one day is charged after that.
-end note
 @enduml
