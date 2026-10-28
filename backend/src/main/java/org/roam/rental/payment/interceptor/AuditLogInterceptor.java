@@ -48,6 +48,14 @@ public class AuditLogInterceptor implements PaymentInterceptor {
     }
 
     private static String describe(PaymentContext context) {
-        return context.operation().json() + " " + context.bookingRef() + " €" + context.amount();
+        return context.operation().json() + " " + safe(context.bookingRef()) + " €" + context.amount();
+    }
+
+    /**
+     * The booking ref comes from the request URL, so a caller could put a line break in it and forge extra
+     * log lines (log injection). Replace line breaks and tabs before the value reaches the log.
+     */
+    private static String safe(String value) {
+        return value == null ? null : value.replaceAll("[\n\r\t]", "_");
     }
 }
