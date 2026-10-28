@@ -14,6 +14,7 @@
 -- Running it again drops every table first, so all data is lost.
 
 -- Children before parents, so foreign keys never point at a dropped table.
+DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS booking_addons;
 DROP TABLE IF EXISTS bookings;
 DROP TABLE IF EXISTS season_bands;
@@ -169,3 +170,19 @@ CREATE TABLE booking_addons (
     addon_id    TEXT NOT NULL REFERENCES addons (id),
     PRIMARY KEY (booking_ref, addon_id)
 ) STRICT;
+
+
+-- ─── Payments ───────────────────────────────────────────────────────────────
+-- Every approved hold, charge and release on the customer's card (payment/PaymentService).
+-- Existing databases: run docs/migrations/001_payments.sql instead of this whole file.
+
+CREATE TABLE payments (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    booking_ref  TEXT    NOT NULL REFERENCES bookings (ref),
+    kind         TEXT    NOT NULL CHECK (kind IN ('hold', 'release', 'charge')),
+    amount       INTEGER NOT NULL CHECK (amount >= 0),          -- cents
+    provider_ref TEXT,                                          -- card provider's transaction id
+    created_at   TEXT    NOT NULL
+) STRICT;
+
+CREATE INDEX idx_payments_booking ON payments (booking_ref);
