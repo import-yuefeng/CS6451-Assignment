@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.roam.rental.common.ApiException;
+import org.roam.rental.payment.interceptor.ConcretePaymentDispatcher;
 
 /** Card hold, charge and release with no database: the real adapter and mock provider, a list instead of D1. */
 class PaymentServiceTest {
@@ -28,7 +29,8 @@ class PaymentServiceTest {
             return saved.stream().filter(p -> p.bookingRef().equals(bookingRef)).toList();
         }
     };
-    private final PaymentService payments = new PaymentService(repo, new MockCardProviderAdapter());
+    private final PaymentService payments = new PaymentService(repo, new MockCardProviderAdapter(),
+            new ConcretePaymentDispatcher());
 
     @Test
     void closingChargesTheExtrasThenReleasesTheHold() {
