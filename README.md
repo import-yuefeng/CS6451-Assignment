@@ -1,43 +1,114 @@
-# CS6451-Assignment
+# Roam Car Rental
 
-1. Car rental system (customers’ credit situation, costs, return policies)
-    1. fleet / the cars subsystem (add, remove, fix, available, class, location) 
-    2. customer subsystem (Eligible, LicenseCheck, AgeCheck, BlacklistCheck)
-    3. pricing subsystem (plug-in core + registry) → price = vehicle class * season * rental length * loyalty + one way  + add-ons services(GPS / Insurance) … **Extensive Ability**
-    4. booking subsystem (rental lifecycle and add-ons services management)
-    5. Other: UI UX (HTML) we can use AI to generate it.
-2. Hotel booking with revenue management (overbooking, dynamic rates, cancellation policies)
-3. CD/DVD/Movies/Book management system (borrow, return, price, dynamic policies, coupon)
+**CS6451 group project.** Roam is a car rental management system. Customers search, price and reserve vehicles. Staff hand over keys and close returned cars, and managers manage the fleet and publish pricing rules.
 
-## 4. Subsystems
+**Contents:** [Team](#team) · [Features](#features) · [Subsystems](#subsystems) · [Design Patterns](#design-patterns) · [Tech Stack](#tech-stack) · [How to Run](#how-to-run) · [Documentation](#documentation) · [Design Diagrams](#design-diagrams) · [Weekly Updates](#weekly-project-updates)
 
-- Manager subsystem
-- Customer subsystem
-- Pricing subsystem
-- Booking subsystem
+## Team
+
+| Member | Roles |
+|---|---|
+| Thomas | Project Manager, Documentation Manager, Programmer |
+| Tom | Tester, DevOps, Programmer |
+| Jagrutii | Business Analyst / Requirements Engineer, Technical Lead, Programmer |
+| Snehal | Architect, Systems Analyst, Designer, Programmer |
+
+## Features
+
+- **Fleet:** add cars, change their status (available, maintenance, …), and look up a VIN, per vehicle class and branch.
+- **Customer eligibility:** age, license, rental history and payment checks before a booking.
+- **Pricing:** a plug-in pipeline that managers can reorder and switch on or off:
+  `base rate → season → rental length → loyalty → young driver → one-way fee → add-ons → tax`
+- **Booking:** the full rental lifecycle (reserve → pick up → return → close, or cancel), with add-ons such as GPS and protection cover.
+- **Payment:** a €300 card hold on reserve, released on cancel or close; extra charges are taken on return (simulated).
+- **Web frontend:** a React app for customers and a staff console.
+
+## Subsystems
+
+The backend lives in `backend/src/main/java/org/roam/rental/`, one package per subsystem.
+
+### Core subsystems
+
+| Subsystem | Package | What it does | Main parts |
+|---|---|---|---|
+| **Booking** | `booking` | Rental lifecycle: reserve, view, change, cancel; staff check-out, inspection and close | `BookingService`, `BookingFactory` / `StandardBookingFactory` (Factory Method), `BookingRecord` (Builder), `ReturnCharges`, `D1BookingAdapter` (Adapter) |
+| ↳ Booking state | `booking.state` | One class per booking status (State pattern) | `BookingState`, `ReservedState`, `PickedUpState`, `ReturnedState`, `ClosedState`, `CancelledState` |
+| **Customer** | `customer` | Driver eligibility, license upload, staff customer list, unblocking | `CustomerService`, `CustomerRecord`, `D1CustomerRepository` |
+| ↳ Eligibility | `customer.eligibility` | Eligibility checks run as a chain (Chain of Responsibility) | `EligibilityChain`, `AgeCheck`, `LicenseCheck`, `HistoryCheck`, `PaymentCheck` |
+| **Pricing** | `pricing` | Quotes through a plug-in pipeline; managers publish rules and season bands | `PricingService`, `PricingPipeline`, `PricingRule` plug-ins (Strategy): Base, Season, Length, Loyalty, Young driver, One-way, Add-ons, Tax |
+| **Fleet** | `fleet` | Cars: add, view, change status (available, maintenance, …), VIN lookup | `FleetService`, `VehicleCreator` (Factory Method): `AvailableVehicleCreator`, `IntakeVehicleCreator`, `D1VehicleRepository` |
+| **Catalog** | `catalog` | Branches, vehicle classes, availability search, protections and add-ons | `CatalogService`, `TripRules`, `D1CatalogRepository` (cached) |
+| **Payment** | `payment` | Card hold on reserve, release on cancel, extra charges on close (simulated) | `PaymentService`, `PaymentRecord`, `D1PaymentRepository` |
+
+### Supporting packages
+
+| Package | What it does |
+|---|---|
+| `auth` | Sign-in, sessions and roles (customer, staff, manager) |
+| `common` | Shared code: database client for Cloudflare D1 (`D1Client`), error handling, `Money` |
+
+## Design Patterns
+
+| Pattern | Where | Why |
+|---|---|---|
+| **State** | `booking.state` | Each booking status decides which actions are allowed (change, cancel, pick up, return, close) |
+| **Chain of Responsibility** | `customer.eligibility` | Eligibility checks run one after another; new checks plug in without changing the others |
+| **Strategy** | `pricing` (`PricingRule`) | Each pricing rule is its own class, so rules can be added, reordered or switched off |
+| **Factory Method** | `BookingFactory`, `VehicleCreator` | One place to create valid bookings and cars (available or intake) |
+| **Builder** | `BookingRecord` | Builds a booking record with many optional fields step by step |
+| **Adapter** | `D1BookingAdapter`, `D1…Repository` | Each subsystem talks to an interface; the adapter translates it to Cloudflare D1 queries |
+
+## Tech Stack
+
+| Part | Technology |
+|---|---|
+| Backend | Java 21, Spring Boot 4.1, Maven |
+| Frontend | React 19, TypeScript, Vite |
+| Database | Cloudflare D1 (SQLite) |
+| CI | GitHub Actions, SonarQube |
+
+## How to Run
+
+**Prerequisites:** Java 21, Node 22+, and a `backend/.env` file with `DB_URL` and `DB_SECRET` (ask the team; it is never committed).
+
+```bash
+# 1. Backend (http://localhost:8080)
+cd backend
+./mvnw spring-boot:run
+
+# 2. Frontend (http://localhost:5173), in a second terminal
+cd frontend
+npm install
+npm run dev
+
+# Run the backend tests
+cd backend
+./mvnw test
+```
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [Requirements](<Car Rental Management System – Requirements.pdf>) | Requirements and use cases |
+| [Project brief](<Project Brief.pdf>) | Assignment brief |
+| [REST API](docs/API.md) | Every endpoint, with examples |
+| [Database schema](docs/schema.sql) | Tables and keys |
+| [Frontend guide](frontend/DEVELOPMENT.md) | Running and developing the frontend |
 
 ## Design Diagrams
 
-### 1. Use Case Diagram
-![Use Case Diagram](diagrams/hand-drawn/1-use-case.jpeg)
+Hand-drawn by Snehal. Click a diagram to open it full size.
 
-### 2. Package Diagram
-![Package Diagram](diagrams/hand-drawn/2-package.jpeg)
-
-### 3. Component Diagram
-![Component Diagram](diagrams/hand-drawn/3-component.jpeg)
-
-### 4. Class Diagram
-![Class Diagram](diagrams/hand-drawn/4-class.jpeg)
-
-### 5. ER Diagram
-![ER Diagram](diagrams/hand-drawn/5-er.jpeg)
-
-### 6. Communication Diagram
-![Communication Diagram](diagrams/hand-drawn/6-communication.jpeg)
-
-### 7. Deployment Diagram
-![Deployment Diagram](diagrams/hand-drawn/7-deployment.jpeg)
+| 1. Use Case | 2. Package |
+|:---:|:---:|
+| <a href="diagrams/hand-drawn/1-use-case.jpeg"><img src="diagrams/hand-drawn/1-use-case.jpeg" width="400" alt="Use Case Diagram"></a> | <a href="diagrams/hand-drawn/2-package.jpeg"><img src="diagrams/hand-drawn/2-package.jpeg" width="400" alt="Package Diagram"></a> |
+| **3. Component** | **4. Class** |
+| <a href="diagrams/hand-drawn/3-component.jpeg"><img src="diagrams/hand-drawn/3-component.jpeg" width="400" alt="Component Diagram"></a> | <a href="diagrams/hand-drawn/4-class.jpeg"><img src="diagrams/hand-drawn/4-class.jpeg" width="400" alt="Class Diagram"></a> |
+| **5. ER** | **6. Communication** |
+| <a href="diagrams/hand-drawn/5-er.jpeg"><img src="diagrams/hand-drawn/5-er.jpeg" width="400" alt="ER Diagram"></a> | <a href="diagrams/hand-drawn/6-communication.jpeg"><img src="diagrams/hand-drawn/6-communication.jpeg" width="400" alt="Communication Diagram"></a> |
+| **7. Deployment** | **8. State** |
+| <a href="diagrams/hand-drawn/7-deployment.jpeg"><img src="diagrams/hand-drawn/7-deployment.jpeg" width="400" alt="Deployment Diagram"></a> | _To be added_ |
 
 ## Weekly Project Updates
 
@@ -51,32 +122,12 @@
 | Member 4 - Snehal | Architect, Systems Analyst, Designer, Programming | Scope | Complete a suitable amount of work to develop the project, and collaboratively refine next week |
 | **Notes** | | |We will organise a date and time to meet up that suits everybody's schedule |
 
-### DD/MM/YYYY
+### 28/10/2026
 
 | Team Member | Contributions | Issues Arising | Plan for Next Week |
 |---|---|---|---|
 | Member 1 - Thomas | | | |
 | Member 2 - Tom | | | |
 | Member 3 - Jagrutii | | | |
-| Member 4 - Snehal | | | |
-| **Notes** | | | |
-
-### DD/MM/YYYY
-
-| Team Member | Contributions | Issues Arising | Plan for Next Week |
-|---|---|---|---|
-| Member 1 - Thomas | | | |
-| Member 2 - Tom | | | |
-| Member 3 - Jagrutii | | | |
-| Member 4 - Snehal | | | |
-| **Notes** | | | |
-
-### DD/MM/YYYY
-
-| Team Member | Contributions | Issues Arising | Plan for Next Week |
-|---|---|---|---|
-| Member 1 - Thomas | | | |
-| Member 2 - Tom | | | |
-| Member 3 - Jagrutii | | | |
-| Member 4 - Snehal | | | |
+| Member 4 - Snehal | **Design:** drew the Use Case, Package, Component, Class, ER, Communication and Deployment diagrams and added them to the README. **Booking:** added a Builder for `BookingRecord` with `BookingRecordBuilderTest`, and turned the D1 booking repository into an Adapter (`D1BookingAdapter`). **Payment:** added the payment subsystem (`PaymentService` hold / release / settle, `PaymentKind`, `PaymentRecord`, `PaymentRepository`, `D1PaymentRepository`) with `PaymentServiceTest`. **Fleet:** restored the full VIN error message. **Docs:** updated the README (tech stack, how to run, documentation links). | | |
 | **Notes** | | | |
