@@ -1,6 +1,7 @@
 package org.roam.rental.customer.eligibility;
 
 import java.time.YearMonth;
+import java.util.List;
 
 import org.roam.rental.customer.CheckStatus;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
@@ -23,5 +24,13 @@ public class LicenseCheck extends EligibilityCheck {
             return new Check(id(), "Driver’s license", CheckStatus.WARN, "Expires during the trip (" + expiry + ")");
         }
         return new Check(id(), "Driver’s license", CheckStatus.PASS, "Valid until " + expiry);
+    }
+
+    @Override
+    protected FailureAdvice adviceWhenFailed() {
+        return new FailureAdvice("We couldn’t confirm your license yet",
+                "The license on file has expired. That’s usually just a renewal that hasn’t reached us. "
+                        + "Pick whichever of these is easiest. Your car and price stay the same.",
+                List.of(Fixes.UPLOAD_LICENSE, Fixes.CHANGE_DRIVER, Fixes.CALL));
     }
 }

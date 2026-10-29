@@ -27,6 +27,11 @@ public final class EligibilityChain {
         return results;
     }
 
+    /** The advice for a failed check, asked of the chain. Pre: {@code failed} came from {@link #runAll}. */
+    public static FailureAdvice adviceFor(Check failed) {
+        return standard().adviceFor(failed.id());
+    }
+
     /** Eligible when no check failed; warnings are allowed. */
     public static boolean isEligible(List<Check> results) {
         return results.stream().noneMatch(check -> check.status() == CheckStatus.FAIL);

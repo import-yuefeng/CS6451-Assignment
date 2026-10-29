@@ -1,6 +1,7 @@
 package org.roam.rental.customer.eligibility;
 
 import java.time.Period;
+import java.util.List;
 
 import org.roam.rental.customer.CheckStatus;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
@@ -23,5 +24,12 @@ public class AgeCheck extends EligibilityCheck {
             return new Check(id(), "Age", CheckStatus.WARN, age + " at pick-up, so the young-driver fee applies");
         }
         return new Check(id(), "Age", CheckStatus.PASS, "25 or older, so no young-driver fee");
+    }
+
+    @Override
+    protected FailureAdvice adviceWhenFailed() {
+        return new FailureAdvice("The main driver has to be 21 or older",
+                "Someone aged 21 or older can be the main driver instead. The price stays the same.",
+                List.of(Fixes.CHANGE_DRIVER, Fixes.CALL));
     }
 }
