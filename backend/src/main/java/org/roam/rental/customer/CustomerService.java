@@ -133,9 +133,16 @@ public class CustomerService {
                 YearMonth.parse(c.licenseExpiry()), now, now.plusDays(1), c.blocked(), c.blockReason(), c.cardOnFile()));
         Checks checks = new Checks(summary(results, "license"), summary(results, "age"), summary(results, "history"),
                 summary(results, "payment"));
-        String result = c.blocked() ? "blocked" : EligibilityChain.isEligible(results) ? "eligible" : "review";
         return new Customer(c.id(), c.firstName() + " " + c.lastName(), c.tier(), c.since(), c.rentals(), checks,
-                result, c.blockReason(), List.of());
+                resultOf(c, results), c.blockReason(), List.of());
+    }
+
+    /** The staff list's overall result. Extracted from a nested ternary (SonarQube rule S3358). */
+    private static String resultOf(CustomerRecord c, List<Check> results) {
+        if (c.blocked()) {
+            return "blocked";
+        }
+        return EligibilityChain.isEligible(results) ? "eligible" : "review";
     }
 
     private static CustomerCheck summary(List<Check> results, String id) {
