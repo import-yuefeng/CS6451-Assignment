@@ -16,9 +16,9 @@ import org.roam.rental.customer.CustomerDtos.CustomersResponse;
 import org.roam.rental.customer.CustomerDtos.Driver;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse;
 import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
-import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Fix;
 import org.roam.rental.customer.eligibility.EligibilityChain;
 import org.roam.rental.customer.eligibility.EligibilityContext;
+import org.roam.rental.customer.eligibility.FailureAdvice;
 import org.roam.rental.customer.CustomerDtos.LicenseUploadResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -42,6 +42,7 @@ public class CustomerService {
      *   <li>payment: the account needs a card that can cover the €300 hold</li>
      * </ul>
      * When not eligible, also fill heldUntil, headline, explanation and fixes (upload_license / change_driver / call).
+     * The failed check supplies its own advice (Replace Conditional with Polymorphism: no switch on the check id).
      */
     public EligibilityResponse checkEligibility(Driver driver, TripQuery trip, SessionUser user) {
         CustomerRecord customer = user == null ? null : repository.findById(user.id());
@@ -50,8 +51,9 @@ public class CustomerService {
             return EligibilityResponse.ok(checks);
         }
         Check failed = checks.stream().filter(c -> c.status() == CheckStatus.FAIL).findFirst().orElseThrow();
-        return new EligibilityResponse(false, checks, trip.from().minusHours(24), headline(failed),
-                explanation(failed), fixesFor(failed));
+        FailureAdvice advice = EligibilityChain.adviceFor(failed);
+        return new EligibilityResponse(false, checks, trip.from().minusHours(24), advice.headline(),
+                advice.explanation(), advice.fixes());
     }
 
     /**
@@ -63,40 +65,6 @@ public class CustomerService {
         return new EligibilityContext(LocalDate.parse(driver.dateOfBirth()), YearMonth.parse(driver.licenseExpiry()),
                 trip.from(), trip.to(), known && customer.blocked(), known ? customer.blockReason() : null,
                 known && customer.cardOnFile());
-    }
-
-    private static String headline(Check failed) {
-        return switch (failed.id()) {
-            case "license" -> "We couldn’t confirm your license yet";
-            case "age" -> "The main driver has to be 21 or older";
-            case "history" -> "We can’t take this booking online";
-            default -> "We need a card for the €300 hold";
-        };
-    }
-
-    private static String explanation(Check failed) {
-        return switch (failed.id()) {
-            case "license" -> "The license on file has expired. That’s usually just a renewal that hasn’t reached us. "
-                    + "Pick whichever of these is easiest. Your car and price stay the same.";
-            case "age" -> "Someone aged 21 or older can be the main driver instead. The price stays the same.";
-            case "history" -> "There is a note on your account. Our team can sort it out with you by phone.";
-            default -> "Add a card that can take a €300 hold, or call us and we will help.";
-        };
-    }
-
-    /** The buttons the UI offers for the first failed check. */
-    private static List<Fix> fixesFor(Check failed) {
-        Fix upload = new Fix("upload_license", "Upload your renewed license",
-                "A photo of the new card or the paper extension works. Takes about 2 minutes.", "Upload photo");
-        Fix changeDriver = new Fix("change_driver", "Let someone else drive",
-                "Swap the main driver to another person aged 21+. The price stays the same.", "Change driver");
-        Fix call = new Fix("call", "Talk to a person",
-                "Our team can check it by phone, every day 6:00–23:00.", "Call +49 69 5550 0199");
-        return switch (failed.id()) {
-            case "license" -> List.of(upload, changeDriver, call);
-            case "age" -> List.of(changeDriver, call);
-            default -> List.of(call);
-        };
     }
 
     /**
