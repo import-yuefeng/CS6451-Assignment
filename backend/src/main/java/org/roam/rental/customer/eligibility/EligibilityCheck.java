@@ -10,7 +10,7 @@ import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
  * <p>Each check knows the next one. {@link #run} does this check, records the result, then passes the
  * request down the chain. Every check runs (not only up to the first failure), because the customer
  * should see all four results at once. A new check (for example "points on licence") is a new subclass
- * linked into the chain; nothing else changes.
+ * linked into the chain, with its own advice for when it fails; nothing else changes.
  *
  * <p>Design by Contract for {@link #evaluate}:
  * <ul>
@@ -36,5 +36,23 @@ public abstract class EligibilityCheck {
         }
     }
 
+    /** The id the API and the UI use for this check: "age", "license", "history" or "payment". */
+    public abstract String id();
+
     protected abstract Check evaluate(EligibilityContext context);
+
+    /** What to tell the customer, and which fixes to offer, when this check fails. */
+    protected abstract FailureAdvice adviceWhenFailed();
+
+    /**
+     * Pass the question "how can the customer fix failed check X?" down the chain until the check with that id
+     * answers (the same Chain of Responsibility as {@link #run}).
+     * Pre: {@code checkId != null}. Post: that check's advice, or null when no check in the chain has that id.
+     */
+    public final FailureAdvice adviceFor(String checkId) {
+        if (id().equals(checkId)) {
+            return adviceWhenFailed();
+        }
+        return next == null ? null : next.adviceFor(checkId);
+    }
 }
