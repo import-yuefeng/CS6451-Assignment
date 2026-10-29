@@ -7,11 +7,16 @@ import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
 public class HistoryCheck extends EligibilityCheck {
 
     @Override
+    public String id() {
+        return "history";
+    }
+
+    @Override
     protected Check evaluate(EligibilityContext context) {
         if (context.blacklisted()) {
             String why = context.blockReason() == null ? "On the blacklist" : "On the blacklist: " + context.blockReason();
-            return new Check("history", "Rental history", CheckStatus.FAIL, why);
+            return new Check(id(), "Rental history", CheckStatus.FAIL, why);
         }
-        return new Check("history", "Rental history", CheckStatus.PASS, "No issues on record");
+        return new Check(id(), "Rental history", CheckStatus.PASS, "No issues on record");
     }
 }

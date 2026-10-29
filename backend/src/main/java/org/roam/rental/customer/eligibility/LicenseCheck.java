@@ -9,14 +9,19 @@ import org.roam.rental.customer.CustomerDtos.EligibilityResponse.Check;
 public class LicenseCheck extends EligibilityCheck {
 
     @Override
+    public String id() {
+        return "license";
+    }
+
+    @Override
     protected Check evaluate(EligibilityContext context) {
         YearMonth expiry = context.licenseExpiry();
         if (expiry.isBefore(YearMonth.from(context.pickupAt()))) {
-            return new Check("license", "Driver’s license", CheckStatus.FAIL, "Expired in " + expiry);
+            return new Check(id(), "Driver’s license", CheckStatus.FAIL, "Expired in " + expiry);
         }
         if (!expiry.isAfter(YearMonth.from(context.returnAt()))) {
-            return new Check("license", "Driver’s license", CheckStatus.WARN, "Expires during the trip (" + expiry + ")");
+            return new Check(id(), "Driver’s license", CheckStatus.WARN, "Expires during the trip (" + expiry + ")");
         }
-        return new Check("license", "Driver’s license", CheckStatus.PASS, "Valid until " + expiry);
+        return new Check(id(), "Driver’s license", CheckStatus.PASS, "Valid until " + expiry);
     }
 }

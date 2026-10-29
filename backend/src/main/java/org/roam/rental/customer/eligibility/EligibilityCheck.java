@@ -36,5 +36,8 @@ public abstract class EligibilityCheck {
         }
     }
 
+    /** The id the API and the UI use for this check: "age", "license", "history" or "payment". */
+    public abstract String id();
+
     protected abstract Check evaluate(EligibilityContext context);
 }
