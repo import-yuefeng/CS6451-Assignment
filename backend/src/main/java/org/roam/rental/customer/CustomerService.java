@@ -45,18 +45,24 @@ public class CustomerService {
      */
     public EligibilityResponse checkEligibility(Driver driver, TripQuery trip, SessionUser user) {
         CustomerRecord customer = user == null ? null : repository.findById(user.id());
-        EligibilityContext context = new EligibilityContext(
-                LocalDate.parse(driver.dateOfBirth()), YearMonth.parse(driver.licenseExpiry()), trip.from(), trip.to(),
-                customer != null && customer.blocked(), customer == null ? null : customer.blockReason(),
-                customer != null && customer.cardOnFile());
-
-        List<Check> checks = EligibilityChain.runAll(context);
+        List<Check> checks = EligibilityChain.runAll(contextFor(driver, trip, customer));
         if (EligibilityChain.isEligible(checks)) {
             return EligibilityResponse.ok(checks);
         }
         Check failed = checks.stream().filter(c -> c.status() == CheckStatus.FAIL).findFirst().orElseThrow();
         return new EligibilityResponse(false, checks, trip.from().minusHours(24), headline(failed),
                 explanation(failed), fixesFor(failed));
+    }
+
+    /**
+     * Everything the checks need, in one object. Extracted from checkEligibility.
+     * A guest (not logged in, {@code customer == null}) has no block and no card on file.
+     */
+    private static EligibilityContext contextFor(Driver driver, TripQuery trip, CustomerRecord customer) {
+        boolean known = customer != null;
+        return new EligibilityContext(LocalDate.parse(driver.dateOfBirth()), YearMonth.parse(driver.licenseExpiry()),
+                trip.from(), trip.to(), known && customer.blocked(), known ? customer.blockReason() : null,
+                known && customer.cardOnFile());
     }
 
     private static String headline(Check failed) {
