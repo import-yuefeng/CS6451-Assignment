@@ -32,13 +32,15 @@ The backend lives in `backend/src/main/java/org/roam/rental/`, one package per s
 | Subsystem | Package | What it does | Main parts |
 |---|---|---|---|
 | **Booking** | `booking` | Rental lifecycle: reserve, view, change, cancel; staff check-out, inspection and close | `BookingService`, `BookingFactory` / `StandardBookingFactory` (Factory Method), `BookingRecord` (Builder), `ReturnCharges`, `D1BookingAdapter` (Adapter) |
+| ↳ Return charges | `booking.charges` | Charges added when a car comes back, each wrapping the bill (Decorator) | `ReturnBill`, `BookedRental`, `ChargeDecorator`, `LateReturnCharge`, `RefuelCharge`, `DamageCharge`, `TaxOnCharges` |
 | ↳ Booking state | `booking.state` | One class per booking status (State pattern) | `BookingState`, `ReservedState`, `PickedUpState`, `ReturnedState`, `ClosedState`, `CancelledState` |
 | **Customer** | `customer` | Driver eligibility, license upload, staff customer list, unblocking | `CustomerService`, `CustomerRecord`, `D1CustomerRepository` |
 | ↳ Eligibility | `customer.eligibility` | Eligibility checks run as a chain (Chain of Responsibility) | `EligibilityChain`, `AgeCheck`, `LicenseCheck`, `HistoryCheck`, `PaymentCheck` |
 | **Pricing** | `pricing` | Quotes through a plug-in pipeline; managers publish rules and season bands | `PricingService`, `PricingPipeline`, `PricingRule` plug-ins (Strategy): Base, Season, Length, Loyalty, Young driver, One-way, Add-ons, Tax |
 | **Fleet** | `fleet` | Cars: add, view, change status (available, maintenance, …), VIN lookup | `FleetService`, `VehicleCreator` (Factory Method): `AvailableVehicleCreator`, `IntakeVehicleCreator`, `D1VehicleRepository` |
 | **Catalog** | `catalog` | Branches, vehicle classes, availability search, protections and add-ons | `CatalogService`, `TripRules`, `D1CatalogRepository` (cached) |
-| **Payment** | `payment` | Card hold on reserve, release on cancel, extra charges on close (simulated) | `PaymentService`, `PaymentRecord`, `D1PaymentRepository` |
+| **Payment** | `payment` | Card hold on reserve, release on cancel, extra charges on close (simulated) | `PaymentService`, `PaymentRecord`, `D1PaymentRepository`, `PaymentGateway` / `MockCardProviderAdapter` (Adapter) |
+| ↳ Payment interceptors | `payment.interceptor` | Audit and fraud rules around every card operation (Interceptor) | `PaymentDispatcher`, `ConcretePaymentDispatcher`, `PaymentInterceptor`, `PaymentContext`, `AuditLogInterceptor`, `ChargeLimitInterceptor` |
 
 ### Supporting packages
 
@@ -56,7 +58,9 @@ The backend lives in `backend/src/main/java/org/roam/rental/`, one package per s
 | **Strategy** | `pricing` (`PricingRule`) | Each pricing rule is its own class, so rules can be added, reordered or switched off |
 | **Factory Method** | `BookingFactory`, `VehicleCreator` | One place to create valid bookings and cars (available or intake) |
 | **Builder** | `BookingRecord` | Builds a booking record with many optional fields step by step |
-| **Adapter** | `D1BookingAdapter`, `D1…Repository` | Each subsystem talks to an interface; the adapter translates it to Cloudflare D1 queries |
+| **Adapter** | `D1BookingAdapter`, `D1…Repository`, `MockCardProviderAdapter` | Each subsystem talks to an interface; the adapter translates it to Cloudflare D1 queries, or to the card provider's own API |
+| **Decorator** | `booking.charges` | Each return charge (late, refuel, damage, tax) wraps the bill and adds to it, so charges combine in any mix without one class per combination |
+| **Interceptor** | `payment.interceptor` | Audit and fraud rules plug in around every card operation without changing `PaymentService` |
 
 ## Tech Stack
 
@@ -129,5 +133,5 @@ Hand-drawn by Snehal. Click a diagram to open it full size.
 | Member 1 - Thomas | | | |
 | Member 2 - Tom | | | |
 | Member 3 - Jagrutii | | | |
-| Member 4 - Snehal | **Design:** drew the Use Case, Package, Component, Class, ER, Communication and Deployment diagrams and added them to the README. **Booking:** added a Builder for `BookingRecord` with `BookingRecordBuilderTest`, and turned the D1 booking repository into an Adapter (`D1BookingAdapter`). **Payment:** added the payment subsystem (`PaymentService` hold / release / settle, `PaymentKind`, `PaymentRecord`, `PaymentRepository`, `D1PaymentRepository`) with `PaymentServiceTest`. **Fleet:** restored the full VIN error message. **Docs:** updated the README (tech stack, how to run, documentation links). | | |
+| Member 4 - Snehal | **Design:** drew the Use Case, Package, Component, Class, ER, Communication and Deployment diagrams and added them to the README. **Booking:** added a Builder for `BookingRecord` with `BookingRecordBuilderTest`, and turned the D1 booking repository into an Adapter (`D1BookingAdapter`), which now builds records with the Builder. Refactored `ReturnCharges` into a Decorator (`booking.charges`: late, refuel, damage and tax charges wrap the booked rental) with `ReturnChargesTest` and `ReturnBillDecoratorTest`. **Payment:** added the payment subsystem (`PaymentService` hold / release / settle, `PaymentKind`, `PaymentRecord`, `PaymentRepository`, `D1PaymentRepository`) with `PaymentServiceTest`. **Fleet:** restored the full VIN error message. **Docs:** updated the README (tech stack, how to run, documentation links). | | |
 | **Notes** | | | |
