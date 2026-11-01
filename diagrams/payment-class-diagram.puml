@@ -1,0 +1,134 @@
+@startuml Payments
+' Payment subsystem: Adapter (card provider) and Interceptor (audit, fraud rule), with OCL contracts.
+
+!pragma layout smetana
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam class {
+  BackgroundColor white
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #1F4E79
+}
+
+class PaymentService <<control, framework>> {
+  + {static} HOLD : BigDecimal = 300
+  + hold(ref : String)
+  + release(ref : String)
+  + settle(ref : String, charge : BigDecimal)
+  ~ openHold(ref : String) : PaymentRecord
+  - run(kind, ref, amount, call) : GatewayResponse
+}
+
+package "Adapter" #F7FAFD {
+  interface PaymentGateway <<Target>> {
+    + hold(cardToken, amount, bookingRef) : GatewayResponse
+    + charge(cardToken, amount, bookingRef) : GatewayResponse
+    + release(holdReference) : GatewayResponse
+  }
+  class MockCardProviderAdapter <<Adapter>> {
+    - toCents(euros) : long
+    - translate(result) : GatewayResponse
+  }
+  class MockCardProvider <<Adaptee>> {
+    + authorise(token, cents : long) : ProviderResult
+    + sale(token, cents : long) : ProviderResult
+    + voidAuthorisation(authorisationId) : ProviderResult
+  }
+  class GatewayResponse <<record>> {
+    approved : boolean
+    reference : String
+    message : String
+  }
+}
+
+package "Interceptor" #F7FAFD {
+  interface PaymentInterceptor {
+    + beforeOperation(context : PaymentContext)
+    + afterOperation(context : PaymentContext)
+  }
+  interface PaymentDispatcher {
+    + register(i : PaymentInterceptor)
+    + unregister(i : PaymentInterceptor)
+    + dispatchBefore(context : PaymentContext)
+    + dispatchAfter(context : PaymentContext)
+  }
+  class ConcretePaymentDispatcher
+  class PaymentContext <<context object>> {
+    operation : PaymentKind
+    bookingRef : String
+    amount : BigDecimal
+    + reject(reason : String)
+    + isRejected() : boolean
+    + complete(response : GatewayResponse)
+  }
+  class AuditLogInterceptor
+  class ChargeLimitInterceptor {
+    + {static} LIMIT : BigDecimal = 5000
+  }
+}
+
+interface PaymentRepository {
+  + save(p : PaymentRecord)
+  + findByBooking(ref : String) : List<PaymentRecord>
+}
+class D1PaymentRepository
+class PaymentRecord <<entity>> {
+  bookingRef : String
+  kind : PaymentKind
+  amount : BigDecimal
+  providerRef : String
+  at : LocalDateTime
+}
+enum PaymentKind {
+  HOLD
+  RELEASE
+  CHARGE
+}
+
+PaymentService --> PaymentGateway
+PaymentService --> PaymentDispatcher
+PaymentService --> PaymentRepository
+PaymentService ..> PaymentContext : creates
+PaymentGateway <|.. MockCardProviderAdapter
+MockCardProviderAdapter --> MockCardProvider : adaptee
+PaymentGateway ..> GatewayResponse
+PaymentDispatcher <|.. ConcretePaymentDispatcher
+ConcretePaymentDispatcher o-- "0..*" PaymentInterceptor : interceptors
+PaymentInterceptor <|.. AuditLogInterceptor
+PaymentInterceptor <|.. ChargeLimitInterceptor
+PaymentInterceptor ..> PaymentContext
+PaymentRepository <|.. D1PaymentRepository
+PaymentRepository ..> PaymentRecord
+PaymentRecord --> PaymentKind
+
+note bottom of PaymentGateway
+  context PaymentGateway::hold(cardToken, amount, bookingRef) : GatewayResponse
+  pre:  cardToken <> null and amount > 0
+  post: result.approved implies result.reference <> null
+  post: not result.approved implies result.message <> null
+end note
+
+note bottom of PaymentContext
+  context PaymentContext::reject(reason : String)
+  pre:  self.response = null
+  post: self.isRejected()
+  context ChargeLimitInterceptor::beforeOperation(context : PaymentContext)
+  post: (context.operation = CHARGE and context.amount > LIMIT)
+        implies context.isRejected()
+end note
+
+note top of PaymentService
+  context PaymentService::settle(ref : String, charge : BigDecimal)
+  pre:  charge >= 0 and openHold(ref) <> null
+  post: openHold(ref) = null
+        or (charge > 0 and openHold(ref) = openHold@pre(ref))  -- charge refused, hold stays
+end note
+@enduml

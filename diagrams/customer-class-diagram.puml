@@ -1,0 +1,104 @@
+@startuml Customer
+' Customer subsystem after the refactoring: Chain of Responsibility, and each check supplies its own failure advice
+' (Replace Conditional with Polymorphism: no switch on the check id in CustomerService).
+
+!pragma layout smetana
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 13
+skinparam ArrowColor #1F4E79
+skinparam BorderColor #1F4E79
+skinparam class {
+  BackgroundColor white
+  HeaderBackgroundColor #E8F0FA
+  BorderColor #1F4E79
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #1F4E79
+}
+
+class CustomerController <<boundary>>
+class CustomerService <<control>> {
+  + checkEligibility(driver, trip, user) : EligibilityResponse
+  + list(search, cursor, limit) : CustomersResponse
+  + unblock(customerId, note, manager) : Customer
+  - contextFor(driver, trip, customer) : EligibilityContext
+  - resultOf(customer, results) : String
+}
+interface CustomerRepository {
+  + findAll() : List<CustomerRecord>
+  + findById(id : String) : CustomerRecord
+}
+class D1CustomerRepository
+class CustomerRecord <<entity>> {
+  id : String
+  dateOfBirth : LocalDate
+  licenseExpiry : String
+  cardOnFile : boolean
+  blocked : boolean
+  blockReason : String
+}
+
+package "eligibility (Chain of Responsibility)" #F7FAFD {
+  class EligibilityChain {
+    + {static} standard() : EligibilityCheck
+    + {static} runAll(context) : List<Check>
+    + {static} adviceFor(failed : Check) : FailureAdvice
+    + {static} isEligible(results) : boolean
+  }
+  abstract class EligibilityCheck {
+    + then(next : EligibilityCheck) : EligibilityCheck
+    + run(context, results)
+    + adviceFor(checkId : String) : FailureAdvice
+    + {abstract} id() : String
+    # {abstract} evaluate(context) : Check
+    # {abstract} adviceWhenFailed() : FailureAdvice
+  }
+  class AgeCheck
+  class LicenseCheck
+  class HistoryCheck
+  class PaymentCheck
+  class EligibilityContext <<record>> {
+    dateOfBirth : LocalDate
+    licenseExpiry : YearMonth
+    pickupAt : LocalDateTime
+    returnAt : LocalDateTime
+    blacklisted : boolean
+    cardOnFile : boolean
+  }
+  class FailureAdvice <<record>> {
+    headline : String
+    explanation : String
+    fixes : List<Fix>
+  }
+}
+
+CustomerController --> CustomerService
+CustomerService --> CustomerRepository
+CustomerRepository <|.. D1CustomerRepository
+CustomerRepository ..> CustomerRecord
+CustomerService ..> EligibilityChain
+EligibilityChain ..> EligibilityCheck : builds
+EligibilityCheck --> "0..1" EligibilityCheck : next
+EligibilityCheck <|-- AgeCheck
+EligibilityCheck <|-- LicenseCheck
+EligibilityCheck <|-- HistoryCheck
+EligibilityCheck <|-- PaymentCheck
+EligibilityCheck ..> EligibilityContext
+EligibilityCheck ..> FailureAdvice
+
+note right of EligibilityCheck
+  context EligibilityCheck::evaluate(context) : Check
+  pre:  context <> null and context.pickupAt <= context.returnAt
+  post: result <> null and result.id = self.id()
+        and Set{PASS, WARN, FAIL}->includes(result.status)
+
+  context EligibilityCheck::adviceFor(checkId : String) : FailureAdvice
+  pre:  checkId <> null
+  post: if self.id() = checkId then result = self.adviceWhenFailed()
+        else if self.next->isEmpty() then result = null
+        else result = self.next.adviceFor(checkId) endif endif
+end note
+@enduml
