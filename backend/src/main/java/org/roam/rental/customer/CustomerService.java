@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
@@ -26,6 +28,10 @@ import org.springframework.web.multipart.MultipartFile;
 /** The customer subsystem: the four eligibility checks (age, license, rental history, payment card) and the staff view of customers. */
 @Service
 public class CustomerService {
+
+    /** Staff list page sizes (API §4). */
+    private static final int DEFAULT_PAGE_SIZE = 25;
+    private static final int MAX_PAGE_SIZE = 200;
 
     private final CustomerRepository repository;
 
@@ -77,14 +83,51 @@ public class CustomerService {
         return new LicenseUploadResponse("verified", "B072RX49104", "Germany", "2036-10");
     }
 
-    /** Staff list with each customer's four check results; search matches the name. Default page size 25. */
-    // TODO: search and paging (cursor / limit). Returns every customer.
+    /**
+     * Staff list with each customer's four check results. {@code search} matches the name, ignoring case.
+     * Cursor paging (API §4): the cursor is the offset of the next page, and nextCursor is null on the last page.
+     * Pre: limit is null or 1–200; cursor is null or a nextCursor from an earlier page.
+     * Post: at most limit customers (default 25); total counts every customer matching the search.
+     */
     public CustomersResponse list(String search, String cursor, Integer limit) {
-        List<Customer> all = new ArrayList<>();
-        for (CustomerRecord record : repository.findAll()) {
-            all.add(toCustomer(record));
+        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ApiException.invalid("Page size must be between 1 and 200.", Map.of("limit", "Use a number from 1 to 200."));
         }
-        return new CustomersResponse(all, null, all.size());
+        List<CustomerRecord> matching = repository.findAll().stream().filter(c -> nameMatches(c, search)).toList();
+        int start = offset(cursor);
+        int to = Math.min(start + size, matching.size());
+        int from = Math.min(start, to);
+        List<Customer> page = new ArrayList<>();
+        for (CustomerRecord record : matching.subList(from, to)) {
+            page.add(toCustomer(record));
+        }
+        String nextCursor = to < matching.size() ? String.valueOf(to) : null;
+        return new CustomersResponse(page, nextCursor, matching.size());
+    }
+
+    private static boolean nameMatches(CustomerRecord c, String search) {
+        if (search == null || search.isBlank()) {
+            return true;
+        }
+        String name = (c.firstName() + " " + c.lastName()).toLowerCase(Locale.ROOT);
+        return name.contains(search.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** The cursor is an offset we handed out; anything else is an old or edited link. */
+    private static int offset(String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return 0;
+        }
+        try {
+            int offset = Integer.parseInt(cursor);
+            if (offset >= 0) {
+                return offset;
+            }
+        } catch (NumberFormatException e) {
+            // not a number: answered below like a negative one
+        }
+        throw ApiException.invalid("That page link is out of date.", Map.of("cursor", "Start again from the first page."));
     }
 
     /**
