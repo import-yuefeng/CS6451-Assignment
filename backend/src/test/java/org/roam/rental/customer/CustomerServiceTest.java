@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.auth.Role;
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
@@ -53,6 +55,17 @@ class CustomerServiceTest {
         public void liftBlock(String id) {
             lifted.add(id);
         }
+    }, new AccountRepository() {
+        @Override
+        public Account findById(String id) {
+            return "m1".equals(id) ? new Account("m1", "lena@roam.test", "x", Role.MANAGER, "Lena", "Becker",
+                    null, null, null, null, null, null) : null;
+        }
+
+        @Override
+        public Account findByEmail(String email) {
+            return null;
+        }
     });
 
     @Test
@@ -83,8 +96,9 @@ class CustomerServiceTest {
 
     @Test
     void unblockUnknownCustomerIsNotFound() {
-        assertThrows(ApiException.class, () -> service.unblock("c-missing", "Paid the damage in full", null));
-        assertEquals("c-ok", service.unblock("c-ok", "Paid the damage in full", null).id());
+        ApiException missing = assertThrows(ApiException.class,
+                () -> service.unblock("c-missing", "Paid the damage in full", null));
+        assertEquals("not_found", missing.code());
     }
 
     private static CustomerRecord customer(String id, boolean card, boolean blocked) {

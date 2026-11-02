@@ -8,10 +8,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.common.ApiException;
 import org.roam.rental.customer.CustomerDtos.Customer;
+import org.roam.rental.customer.CustomerDtos.Customer.AuditEntry;
 import org.roam.rental.customer.CustomerDtos.Customer.Checks;
 import org.roam.rental.customer.CustomerDtos.Customer.CustomerCheck;
 import org.roam.rental.customer.CustomerDtos.CustomersResponse;
@@ -34,9 +37,11 @@ public class CustomerService {
     private static final int MAX_PAGE_SIZE = 200;
 
     private final CustomerRepository repository;
+    private final AccountRepository accounts;
 
-    public CustomerService(CustomerRepository repository) {
+    public CustomerService(CustomerRepository repository, AccountRepository accounts) {
         this.repository = repository;
+        this.accounts = accounts;
     }
 
     /**
@@ -131,16 +136,48 @@ public class CustomerService {
     }
 
     /**
-     * Manager lifts a block. 404 unknown id; 422 field {@code note} when shorter than 10 characters.
-     * Result becomes "review", history check "warn · Block lifted", and an audit entry is added.
+     * Manager lifts a block (API: POST /staff/customers/{id}/unblock).
+     * Pre: {@code note} has at least 10 characters (else 422 field note); the customer exists (else 404) and is
+     * blocked (else 409 not_blocked).
+     * Post: the block and its reason are removed in the database. The answer shows result "review", history
+     * "warn · Block lifted" and an audit line with the manager's name; the old block reason stays visible.
+     * The audit line is not stored yet (there is no audit table).
      */
-    // TODO: validate the note and lift the block. Only finds the customer and returns them unchanged.
     public Customer unblock(String customerId, String note, SessionUser manager) {
+        if (note == null || note.trim().length() < 10) {
+            throw ApiException.invalid("Add a note of at least 10 characters.",
+                    Map.of("note", "Explain why the block is lifted."));
+        }
         CustomerRecord customer = repository.findById(customerId);
         if (customer == null) {
             throw ApiException.notFound("Customer");
         }
-        return toCustomer(customer);
+        if (!customer.blocked()) {
+            throw ApiException.conflict("not_blocked", "This customer is not blocked.");
+        }
+        repository.liftBlock(customerId);
+
+        Customer lifted = toCustomer(withoutBlock(customer));
+        Checks checks = new Checks(lifted.checks().license(), lifted.checks().age(),
+                new CustomerCheck(CheckStatus.WARN, "Block lifted"), lifted.checks().payment());
+        AuditEntry entry = new AuditEntry("Just now", managerName(manager), "Block lifted: " + note.trim());
+        return new Customer(lifted.id(), lifted.name(), lifted.tier(), lifted.since(), lifted.rentals(), checks,
+                "review", customer.blockReason(), List.of(entry));
+    }
+
+    private static CustomerRecord withoutBlock(CustomerRecord c) {
+        return new CustomerRecord(c.id(), c.firstName(), c.lastName(), c.tier(), c.dateOfBirth(), c.phone(),
+                c.licenseNumber(), c.licenseExpiry(), c.cardOnFile(), false, null, c.since(), c.rentals());
+    }
+
+    /** "Lena B." for the audit line, as in the API example. */
+    private String managerName(SessionUser manager) {
+        Account account = manager == null ? null : accounts.findById(manager.id());
+        if (account == null || account.firstName() == null) {
+            return "Manager";
+        }
+        String last = account.lastName();
+        return last == null || last.isEmpty() ? account.firstName() : account.firstName() + " " + last.charAt(0) + ".";
     }
 
     /** The staff view runs the same chain, for a one-day trip starting now. */

@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.common.ApiException;
 import org.roam.rental.customer.CustomerDtos.Customer;
 import org.roam.rental.customer.CustomerDtos.CustomersResponse;
@@ -34,6 +36,16 @@ class CustomerListTest {
         @Override
         public void liftBlock(String id) {
             // not used by the list
+        }
+    }, new AccountRepository() {
+        @Override
+        public Account findById(String id) {
+            return null;
+        }
+
+        @Override
+        public Account findByEmail(String email) {
+            return null;
         }
     });
 
