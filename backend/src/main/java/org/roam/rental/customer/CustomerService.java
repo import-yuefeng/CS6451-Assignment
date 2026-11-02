@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import org.roam.rental.auth.Account;
 import org.roam.rental.auth.AccountRepository;
@@ -35,6 +36,11 @@ public class CustomerService {
     /** Staff list page sizes (API §4). */
     private static final int DEFAULT_PAGE_SIZE = 25;
     private static final int MAX_PAGE_SIZE = 200;
+
+    /** License uploads (API: POST /licenses): photo or PDF, at most 10 MB. */
+    private static final Set<String> LICENSE_TYPES =
+            Set.of("image/jpeg", "image/png", "image/heic", "image/webp", "application/pdf");
+    private static final long MAX_LICENSE_BYTES = 10L * 1024 * 1024;
 
     private final CustomerRepository repository;
     private final AccountRepository accounts;
@@ -79,13 +85,23 @@ public class CustomerService {
     }
 
     /**
-     * Store a renewed license photo/PDF and update the customer's driver profile.
-     * 422 field {@code file}: missing, not JPG/PNG/HEIC/WebP/PDF, or over 10 MB.
-     * Returns verified, or pending_review when a person has to look at it.
+     * Upload a renewed license photo or PDF (API: POST /licenses).
+     * Pre: {@code file} is present, a JPG, PNG, HEIC, WebP or PDF, and at most 10 MB; otherwise 422 with field
+     * {@code file}. Post: answers "verified" with the license number sent (or the sample one).
      */
-    // TODO: validate and store the file and update the driver profile. Ignores the file and answers "verified".
+    // TODO: store the file and update the driver profile; the license data returned is still a sample.
     public LicenseUploadResponse uploadLicense(MultipartFile file, String licenseNumber, SessionUser user) {
-        return new LicenseUploadResponse("verified", "B072RX49104", "Germany", "2036-10");
+        if (file == null || file.isEmpty()) {
+            throw ApiException.invalid("Choose a photo or PDF of your license.", Map.of("file", "Add a file."));
+        }
+        if (!LICENSE_TYPES.contains(file.getContentType())) {
+            throw ApiException.invalid("That file type isn’t supported.", Map.of("file", "Use a JPG, PNG, HEIC or PDF."));
+        }
+        if (file.getSize() > MAX_LICENSE_BYTES) {
+            throw ApiException.invalid("That file is too large.", Map.of("file", "Use a file of 10 MB or less."));
+        }
+        String number = licenseNumber == null || licenseNumber.isBlank() ? "B072RX49104" : licenseNumber.trim();
+        return new LicenseUploadResponse("verified", number, "Germany", "2036-10");
     }
 
     /**
