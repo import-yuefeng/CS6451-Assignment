@@ -30,6 +30,11 @@ class CustomerListTest {
         public CustomerRecord findById(String id) {
             return all.stream().filter(c -> c.id().equals(id)).findFirst().orElse(null);
         }
+
+        @Override
+        public void liftBlock(String id) {
+            // not used by the list
+        }
     });
 
     @Test

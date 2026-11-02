@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +35,9 @@ class CustomerServiceTest {
             "c-blocked", customer("c-blocked", true, true),
             "c-nocard", customer("c-nocard", false, false));
 
+    /** Ids whose block the service asked the repository to lift. */
+    private final List<String> lifted = new ArrayList<>();
+
     private final CustomerService service = new CustomerService(new CustomerRepository() {
         @Override
         public List<CustomerRecord> findAll() {
@@ -43,6 +47,11 @@ class CustomerServiceTest {
         @Override
         public CustomerRecord findById(String id) {
             return customers.get(id);
+        }
+
+        @Override
+        public void liftBlock(String id) {
+            lifted.add(id);
         }
     });
 
