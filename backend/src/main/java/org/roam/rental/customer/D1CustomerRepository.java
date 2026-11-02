@@ -45,6 +45,11 @@ public class D1CustomerRepository implements CustomerRepository {
         return row == null ? null : toCustomer(row);
     }
 
+    @Override
+    public void liftBlock(String id) {
+        db.query("UPDATE customers SET blocked = 0, block_reason = NULL WHERE user_id = ?", id);
+    }
+
     private static CustomerRecord toCustomer(Row row) {
         return new CustomerRecord(row.text("user_id"), row.text("first_name"), row.text("last_name"),
                 row.enumOf("tier", LoyaltyTier.class), row.date("date_of_birth"), row.text("phone"),

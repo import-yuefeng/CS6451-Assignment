@@ -5,11 +5,17 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.common.ApiException;
 import org.roam.rental.customer.CustomerDtos.Customer;
+import org.roam.rental.customer.CustomerDtos.Customer.AuditEntry;
 import org.roam.rental.customer.CustomerDtos.Customer.Checks;
 import org.roam.rental.customer.CustomerDtos.Customer.CustomerCheck;
 import org.roam.rental.customer.CustomerDtos.CustomersResponse;
@@ -27,10 +33,21 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class CustomerService {
 
-    private final CustomerRepository repository;
+    /** Staff list page sizes (API §4). */
+    private static final int DEFAULT_PAGE_SIZE = 25;
+    private static final int MAX_PAGE_SIZE = 200;
 
-    public CustomerService(CustomerRepository repository) {
+    /** License uploads (API: POST /licenses): photo or PDF, at most 10 MB. */
+    private static final Set<String> LICENSE_TYPES =
+            Set.of("image/jpeg", "image/png", "image/heic", "image/webp", "application/pdf");
+    private static final long MAX_LICENSE_BYTES = 10L * 1024 * 1024;
+
+    private final CustomerRepository repository;
+    private final AccountRepository accounts;
+
+    public CustomerService(CustomerRepository repository, AccountRepository accounts) {
         this.repository = repository;
+        this.accounts = accounts;
     }
 
     /**
@@ -68,36 +85,115 @@ public class CustomerService {
     }
 
     /**
-     * Store a renewed license photo/PDF and update the customer's driver profile.
-     * 422 field {@code file}: missing, not JPG/PNG/HEIC/WebP/PDF, or over 10 MB.
-     * Returns verified, or pending_review when a person has to look at it.
+     * Upload a renewed license photo or PDF (API: POST /licenses).
+     * Pre: {@code file} is present, a JPG, PNG, HEIC, WebP or PDF, and at most 10 MB; otherwise 422 with field
+     * {@code file}. Post: answers "verified" with the license number sent (or the sample one).
      */
-    // TODO: validate and store the file and update the driver profile. Ignores the file and answers "verified".
+    // TODO: store the file and update the driver profile; the license data returned is still a sample.
     public LicenseUploadResponse uploadLicense(MultipartFile file, String licenseNumber, SessionUser user) {
-        return new LicenseUploadResponse("verified", "B072RX49104", "Germany", "2036-10");
-    }
-
-    /** Staff list with each customer's four check results; search matches the name. Default page size 25. */
-    // TODO: search and paging (cursor / limit). Returns every customer.
-    public CustomersResponse list(String search, String cursor, Integer limit) {
-        List<Customer> all = new ArrayList<>();
-        for (CustomerRecord record : repository.findAll()) {
-            all.add(toCustomer(record));
+        if (file == null || file.isEmpty()) {
+            throw ApiException.invalid("Choose a photo or PDF of your license.", Map.of("file", "Add a file."));
         }
-        return new CustomersResponse(all, null, all.size());
+        if (!LICENSE_TYPES.contains(file.getContentType())) {
+            throw ApiException.invalid("That file type isn’t supported.", Map.of("file", "Use a JPG, PNG, HEIC or PDF."));
+        }
+        if (file.getSize() > MAX_LICENSE_BYTES) {
+            throw ApiException.invalid("That file is too large.", Map.of("file", "Use a file of 10 MB or less."));
+        }
+        String number = licenseNumber == null || licenseNumber.isBlank() ? "B072RX49104" : licenseNumber.trim();
+        return new LicenseUploadResponse("verified", number, "Germany", "2036-10");
     }
 
     /**
-     * Manager lifts a block. 404 unknown id; 422 field {@code note} when shorter than 10 characters.
-     * Result becomes "review", history check "warn · Block lifted", and an audit entry is added.
+     * Staff list with each customer's four check results. {@code search} matches the name, ignoring case.
+     * Cursor paging (API §4): the cursor is the offset of the next page, and nextCursor is null on the last page.
+     * Pre: limit is null or 1–200; cursor is null or a nextCursor from an earlier page.
+     * Post: at most limit customers (default 25); total counts every customer matching the search.
      */
-    // TODO: validate the note and lift the block. Only finds the customer and returns them unchanged.
+    public CustomersResponse list(String search, String cursor, Integer limit) {
+        int size = limit == null ? DEFAULT_PAGE_SIZE : limit;
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ApiException.invalid("Page size must be between 1 and 200.", Map.of("limit", "Use a number from 1 to 200."));
+        }
+        List<CustomerRecord> matching = repository.findAll().stream().filter(c -> nameMatches(c, search)).toList();
+        int start = offset(cursor);
+        int to = Math.min(start + size, matching.size());
+        int from = Math.min(start, to);
+        List<Customer> page = new ArrayList<>();
+        for (CustomerRecord record : matching.subList(from, to)) {
+            page.add(toCustomer(record));
+        }
+        String nextCursor = to < matching.size() ? String.valueOf(to) : null;
+        return new CustomersResponse(page, nextCursor, matching.size());
+    }
+
+    private static boolean nameMatches(CustomerRecord c, String search) {
+        if (search == null || search.isBlank()) {
+            return true;
+        }
+        String name = (c.firstName() + " " + c.lastName()).toLowerCase(Locale.ROOT);
+        return name.contains(search.trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** The cursor is an offset we handed out; anything else is an old or edited link. */
+    private static int offset(String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return 0;
+        }
+        try {
+            int offset = Integer.parseInt(cursor);
+            if (offset >= 0) {
+                return offset;
+            }
+        } catch (NumberFormatException e) {
+            // not a number: answered below like a negative one
+        }
+        throw ApiException.invalid("That page link is out of date.", Map.of("cursor", "Start again from the first page."));
+    }
+
+    /**
+     * Manager lifts a block (API: POST /staff/customers/{id}/unblock).
+     * Pre: {@code note} has at least 10 characters (else 422 field note); the customer exists (else 404) and is
+     * blocked (else 409 not_blocked).
+     * Post: the block and its reason are removed in the database. The answer shows result "review", history
+     * "warn · Block lifted" and an audit line with the manager's name; the old block reason stays visible.
+     * The audit line is not stored yet (there is no audit table).
+     */
     public Customer unblock(String customerId, String note, SessionUser manager) {
+        if (note == null || note.trim().length() < 10) {
+            throw ApiException.invalid("Add a note of at least 10 characters.",
+                    Map.of("note", "Explain why the block is lifted."));
+        }
         CustomerRecord customer = repository.findById(customerId);
         if (customer == null) {
             throw ApiException.notFound("Customer");
         }
-        return toCustomer(customer);
+        if (!customer.blocked()) {
+            throw ApiException.conflict("not_blocked", "This customer is not blocked.");
+        }
+        repository.liftBlock(customerId);
+
+        Customer lifted = toCustomer(withoutBlock(customer));
+        Checks checks = new Checks(lifted.checks().license(), lifted.checks().age(),
+                new CustomerCheck(CheckStatus.WARN, "Block lifted"), lifted.checks().payment());
+        AuditEntry entry = new AuditEntry("Just now", managerName(manager), "Block lifted: " + note.trim());
+        return new Customer(lifted.id(), lifted.name(), lifted.tier(), lifted.since(), lifted.rentals(), checks,
+                "review", customer.blockReason(), List.of(entry));
+    }
+
+    private static CustomerRecord withoutBlock(CustomerRecord c) {
+        return new CustomerRecord(c.id(), c.firstName(), c.lastName(), c.tier(), c.dateOfBirth(), c.phone(),
+                c.licenseNumber(), c.licenseExpiry(), c.cardOnFile(), false, null, c.since(), c.rentals());
+    }
+
+    /** "Lena B." for the audit line, as in the API example. */
+    private String managerName(SessionUser manager) {
+        Account account = manager == null ? null : accounts.findById(manager.id());
+        if (account == null || account.firstName() == null) {
+            return "Manager";
+        }
+        String last = account.lastName();
+        return last == null || last.isEmpty() ? account.firstName() : account.firstName() + " " + last.charAt(0) + ".";
     }
 
     /** The staff view runs the same chain, for a one-day trip starting now. */

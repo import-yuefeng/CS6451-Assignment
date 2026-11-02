@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.roam.rental.auth.Account;
+import org.roam.rental.auth.AccountRepository;
 import org.roam.rental.auth.Role;
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
@@ -34,6 +37,9 @@ class CustomerServiceTest {
             "c-blocked", customer("c-blocked", true, true),
             "c-nocard", customer("c-nocard", false, false));
 
+    /** Ids whose block the service asked the repository to lift. */
+    private final List<String> lifted = new ArrayList<>();
+
     private final CustomerService service = new CustomerService(new CustomerRepository() {
         @Override
         public List<CustomerRecord> findAll() {
@@ -43,6 +49,22 @@ class CustomerServiceTest {
         @Override
         public CustomerRecord findById(String id) {
             return customers.get(id);
+        }
+
+        @Override
+        public void liftBlock(String id) {
+            lifted.add(id);
+        }
+    }, new AccountRepository() {
+        @Override
+        public Account findById(String id) {
+            return "m1".equals(id) ? new Account("m1", "lena@roam.test", "x", Role.MANAGER, "Lena", "Becker",
+                    null, null, null, null, null, null) : null;
+        }
+
+        @Override
+        public Account findByEmail(String email) {
+            return null;
         }
     });
 
@@ -74,8 +96,9 @@ class CustomerServiceTest {
 
     @Test
     void unblockUnknownCustomerIsNotFound() {
-        assertThrows(ApiException.class, () -> service.unblock("c-missing", "Paid the damage in full", null));
-        assertEquals("c-ok", service.unblock("c-ok", "Paid the damage in full", null).id());
+        ApiException missing = assertThrows(ApiException.class,
+                () -> service.unblock("c-missing", "Paid the damage in full", null));
+        assertEquals("not_found", missing.code());
     }
 
     private static CustomerRecord customer(String id, boolean card, boolean blocked) {

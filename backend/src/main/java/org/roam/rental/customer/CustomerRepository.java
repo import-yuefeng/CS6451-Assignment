@@ -10,5 +10,6 @@ public interface CustomerRepository {
     /** The customer with this id, or null. */
     CustomerRecord findById(String id);
 
-    // TODO: add save(CustomerRecord customer) for lifting a block.
+    /** A manager lifted the block. Post: the customer is no longer blocked and has no block reason. */
+    void liftBlock(String id);
 }
