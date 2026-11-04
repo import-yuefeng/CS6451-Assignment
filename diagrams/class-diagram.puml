@@ -27,6 +27,7 @@ class BookingRecord {
 }
 abstract class BookingState {
   + checkout()
+  + returnCar()
   + close()
   + cancel()
 }
@@ -45,6 +46,9 @@ class PaymentRecord {
   amount
 }
 
+class PricingService {
+  + simulate(request)
+}
 class PricingPipeline
 interface PricingRule {
   + apply(ctx, total)
@@ -53,6 +57,9 @@ class BaseRateRule
 class SeasonRateRule
 class TaxRateRule
 
+class CustomerService {
+  + checkEligibility(driver, trip, user)
+}
 abstract class EligibilityCheck {
   + then(next)
 }
@@ -62,8 +69,10 @@ class LicenseCheck
 BookingService --> BookingFactory
 BookingService ..> BookingState
 BookingService --> PaymentService
-BookingService --> PricingPipeline
-BookingService ..> EligibilityCheck
+BookingService --> PricingService
+PricingService --> PricingPipeline
+BookingService --> CustomerService
+CustomerService ..> EligibilityCheck
 BookingFactory ..> BookingRecord : creates
 BookingState <|-- ReservedState
 BookingState <|-- PickedUpState

@@ -22,6 +22,7 @@ package "org.roam.rental" {
   package pricing
   package fleet
   package catalog
+  package auth
   package common
 }
 database "Cloudflare D1" as d1
@@ -30,10 +31,26 @@ FE ..> booking : HTTP /api
 booking ..> payment
 booking ..> customer
 booking ..> pricing
+booking ..> catalog
 customer ..> pricing
+customer ..> catalog
 pricing ..> catalog
 fleet ..> catalog
+auth ..> customer : cycle
+auth ..> pricing : cycle
+auth ..> catalog
 catalog ..> common
 payment ..> common
 common ..> d1
+
+note bottom of auth
+  booking, customer, pricing and fleet
+  all use auth (SessionUser), so
+  auth <-> customer and auth <-> pricing
+  are cycles.
+end note
+note right of common
+  Every package uses common
+  (D1Client, ApiException, Money).
+end note
 @enduml

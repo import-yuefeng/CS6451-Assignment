@@ -25,6 +25,9 @@ entity bookings {
   --
   customer_id <<FK>>
   unit <<FK>>
+  class_id <<FK>>
+  pickup_branch <<FK>>
+  dropoff_branch <<FK>>
   status
   total
 }
@@ -58,4 +61,14 @@ vehicles ||--o{ bookings
 vehicle_classes ||--o{ vehicles
 branches ||--o{ vehicles
 bookings ||--o{ payments
+vehicle_classes ||--o{ bookings
+branches ||--o{ bookings : pick-up
+branches ||--o{ bookings : drop-off
+
+note as N
+  Simplified: users, protections, addons,
+  booking_addons, pricing_rules and
+  season_bands are in docs/schema.sql
+  but left out here.
+end note
 @enduml

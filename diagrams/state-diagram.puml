@@ -17,8 +17,9 @@ state "Picked up" as PickedUp
 
 [*] --> Reserved : reserve [eligible] / hold €300
 Reserved --> Cancelled : cancel / release hold
+Reserved --> Reserved : update [canChange] / price again
 Reserved --> PickedUp : checkout
-PickedUp --> Returned : car returned
+PickedUp --> Returned : returnCar
 Returned --> Closed : close / charge extras, release hold
 Closed --> [*]
 Cancelled --> [*]

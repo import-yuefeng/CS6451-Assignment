@@ -22,6 +22,7 @@ skinparam note {
 class CustomerController <<boundary>>
 class CustomerService <<control>> {
   + checkEligibility(driver, trip, user) : EligibilityResponse
+  + uploadLicense(file, licenseNumber, user) : LicenseUploadResponse
   + list(search, cursor, limit) : CustomersResponse
   + unblock(customerId, note, manager) : Customer
   - contextFor(driver, trip, customer) : EligibilityContext
@@ -30,6 +31,7 @@ class CustomerService <<control>> {
 interface CustomerRepository {
   + findAll() : List<CustomerRecord>
   + findById(id : String) : CustomerRecord
+  + liftBlock(id : String)
 }
 class D1CustomerRepository
 class CustomerRecord <<entity>> {
