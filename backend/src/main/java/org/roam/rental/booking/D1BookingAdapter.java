@@ -94,10 +94,16 @@ public class D1BookingAdapter implements BookingRepository {
     }
 
     private static BookingRecord toBooking(Row row) {
-        return new BookingRecord(row.text("ref"), row.text("customer_id"), row.text("customer_name"),
-                row.enumOf("class_id", ClassId.class), row.text("unit"), row.text("vehicle_model"),
-                row.text("pickup_branch"), row.text("dropoff_branch"), row.time("pickup_at"), row.time("return_at"),
-                row.text("protection_id"), row.enumOf("status", BookingStatus.class), row.money("total"),
-                row.time("returned_at"), row.money("extra_charge"), row.list("addon_ids"));
+        return BookingRecord.builder()
+                .ref(row.text("ref"))
+                .customer(row.text("customer_id"), row.text("customer_name"))
+                .vehicle(row.enumOf("class_id", ClassId.class), row.text("unit"), row.text("vehicle_model"))
+                .trip(row.text("pickup_branch"), row.text("dropoff_branch"), row.time("pickup_at"), row.time("return_at"))
+                .protectionId(row.text("protection_id"))
+                .status(row.enumOf("status", BookingStatus.class))
+                .total(row.money("total"))
+                .returnDetails(row.time("returned_at"), row.money("extra_charge"))
+                .addonIds(row.list("addon_ids"))
+                .build();
     }
 }

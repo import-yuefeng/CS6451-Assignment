@@ -3,13 +3,16 @@ package org.roam.rental.booking;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import org.roam.rental.booking.BookingDtos.InspectionRequest;
 import org.roam.rental.booking.BookingDtos.InspectionResult;
-import org.roam.rental.booking.BookingDtos.InspectionResult.Line;
+import org.roam.rental.booking.charges.BookedRental;
+import org.roam.rental.booking.charges.DamageCharge;
+import org.roam.rental.booking.charges.LateReturnCharge;
+import org.roam.rental.booking.charges.RefuelCharge;
+import org.roam.rental.booking.charges.ReturnBill;
+import org.roam.rental.booking.charges.TaxOnCharges;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,14 +24,13 @@ import org.springframework.stereotype.Component;
  *   <li>Damage: per damaged zone, €300 under Basic, €150 under Standard, €0 under Full cover.</li>
  *   <li>Tax: pick-up branch rate on the new charges.</li>
  * </ul>
+ *
+ * <p>DECORATOR pattern: this class builds the chain. It starts from the {@link BookedRental} and wraps one
+ * decorator around it for each charge that applies, tax last. A new kind of charge (for example a cleaning fee)
+ * is one new {@code ChargeDecorator} and one line here; the other charges do not change.
  */
 @Component
 public class ReturnCharges {
-
-    static final int GRACE_MINUTES = 29;
-    static final BigDecimal LATE_PER_HOUR = new BigDecimal("16");
-    static final BigDecimal LITRES_PER_EIGHTH = new BigDecimal("7");
-    static final BigDecimal FUEL_PER_LITRE = new BigDecimal("1.90");
 
     /** Tax rate (percent) of the pick-up branch. Same table as the pricing tax rule (API §5.2). */
     private static final Map<String, BigDecimal> TAX_RATES = Map.of(
@@ -36,59 +38,25 @@ public class ReturnCharges {
             "BER", new BigDecimal("10"), "AMS", new BigDecimal("10.5"));
 
     public InspectionResult price(BookingRecord booking, InspectionRequest request) {
-        List<Line> lines = new ArrayList<>();
-        BigDecimal charges = BigDecimal.ZERO;
+        ReturnBill bill = new BookedRental(booking.total());
 
         long minutesLate = Duration.between(booking.returnAt(), request.returnedAt()).toMinutes();
-        if (minutesLate > GRACE_MINUTES) {
-            long hours = Math.min(24, (minutesLate + 59) / 60);
-            BigDecimal late = LATE_PER_HOUR.multiply(BigDecimal.valueOf(hours));
-            lines.add(new Line("Late return", minutesLate / 60 + " h " + minutesLate % 60 + " min late · "
-                    + GRACE_MINUTES + " min grace · " + hours + " h × €16", money(late)));
-            charges = charges.add(late);
+        if (minutesLate > LateReturnCharge.GRACE_MINUTES) {
+            bill = new LateReturnCharge(bill, minutesLate);
         }
-
-        int missingEighths = 8 - request.fuelEighths();
-        if (missingEighths > 0) {
-            BigDecimal litres = LITRES_PER_EIGHTH.multiply(BigDecimal.valueOf(missingEighths));
-            BigDecimal refuel = litres.multiply(FUEL_PER_LITRE);
-            lines.add(new Line("Refuel", request.fuelEighths() + "/8 tank · " + litres + " L × €1.90", money(refuel)));
-            charges = charges.add(refuel);
+        if (request.fuelEighths() < 8) {
+            bill = new RefuelCharge(bill, request.fuelEighths());
         }
-
         for (InspectionRequest.Zone zone : request.zones()) {
             if (!zone.ok()) {
-                BigDecimal damage = damagePerZone(booking.protectionId());
-                lines.add(new Line("Damage: " + zone.zone(), coverName(booking.protectionId()), money(damage)));
-                charges = charges.add(damage);
+                bill = new DamageCharge(bill, zone.zone(), booking.protectionId());
             }
         }
-
-        if (charges.signum() > 0) {
-            BigDecimal rate = TAX_RATES.getOrDefault(booking.pickupBranch(), new BigDecimal("11.5"));
-            BigDecimal tax = money(charges.multiply(rate).movePointLeft(2));
-            lines.add(new Line("Tax on new charges", rate.stripTrailingZeros().toPlainString() + "%", tax));
-            charges = money(charges).add(tax);
+        if (bill.extraCharges().signum() > 0) {
+            bill = new TaxOnCharges(bill, TAX_RATES.getOrDefault(booking.pickupBranch(), new BigDecimal("11.5")));
         }
 
-        BigDecimal chargeNow = money(charges);
-        return new InspectionResult(lines, money(booking.total().add(chargeNow)), chargeNow);
-    }
-
-    private static BigDecimal damagePerZone(String protectionId) {
-        return switch (protectionId) {
-            case "full" -> BigDecimal.ZERO;
-            case "standard" -> new BigDecimal("150");
-            default -> new BigDecimal("300");
-        };
-    }
-
-    private static String coverName(String protectionId) {
-        return switch (protectionId) {
-            case "full" -> "Full cover, so nothing to pay";
-            case "standard" -> "Standard cover · €150 per zone";
-            default -> "Basic cover · €300 per zone";
-        };
+        return new InspectionResult(bill.lines(), money(bill.total()), money(bill.extraCharges()));
     }
 
     private static BigDecimal money(BigDecimal amount) {
