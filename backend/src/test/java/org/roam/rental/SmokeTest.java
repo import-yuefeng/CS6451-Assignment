@@ -65,7 +65,11 @@ class SmokeTest {
         mvc.perform(get("/api/me").session(s)).andExpect(status().isOk());
         mvc.perform(postJson("/api/eligibility", "{\"driver\":" + DRIVER_JSON + ",\"trip\":" + TRIP_JSON + "}").session(s))
                 .andExpect(status().isOk());
-        mvc.perform(postJson("/api/bookings", "{" + CONFIG_JSON + ",\"quoteId\":\"Q-SAMPLE\",\"driver\":" + DRIVER_JSON
+        // a booking must quote an id the server handed out (the fixed Q-SAMPLE quote was removed with the mock pricing)
+        String quote = mvc.perform(postJson("/api/quotes", "{" + CONFIG_JSON + "}").session(s))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String quoteId = com.jayway.jsonpath.JsonPath.read(quote, "$.quoteId");
+        mvc.perform(postJson("/api/bookings", "{" + CONFIG_JSON + ",\"quoteId\":\"" + quoteId + "\",\"driver\":" + DRIVER_JSON
                 + ",\"acceptedTerms\":true}").session(s)).andExpect(status().isCreated());
         mvc.perform(get("/api/bookings/RM-48213").session(s)).andExpect(status().isOk());
         mvc.perform(post("/api/bookings/RM-48213/cancel").session(s)).andExpect(status().isOk());
