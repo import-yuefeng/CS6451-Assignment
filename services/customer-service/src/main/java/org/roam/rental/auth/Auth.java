@@ -53,7 +53,8 @@ public final class Auth {
         return user;
     }
 
-    private static SessionUser requireSignedIn(HttpServletRequest request) {
+    /** Anyone signed in: customer, staff or manager. */
+    public static SessionUser requireSignedIn(HttpServletRequest request) {
         SessionUser user = currentUser(request);
         if (user == null) {
             throw ApiException.unauthenticated();

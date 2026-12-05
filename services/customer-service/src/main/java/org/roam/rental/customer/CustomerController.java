@@ -30,6 +30,12 @@ public class CustomerController {
         this.customers = customers;
     }
 
+    /** Used by the booking service over REST, with the caller's gateway headers passed on. */
+    @GetMapping("/customers/{id}")
+    public CustomerRecord profile(@PathVariable String id, HttpServletRequest request) {
+        return customers.profile(id, Auth.requireSignedIn(request));
+    }
+
     @PostMapping("/eligibility")
     public EligibilityResponse checkEligibility(@Valid @RequestBody EligibilityRequest body, HttpServletRequest request) {
         SessionUser user = Auth.requireCustomer(request);

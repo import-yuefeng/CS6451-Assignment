@@ -11,6 +11,7 @@ import java.util.Set;
 
 import org.roam.rental.auth.Account;
 import org.roam.rental.auth.AccountRepository;
+import org.roam.rental.auth.Role;
 import org.roam.rental.auth.SessionUser;
 import org.roam.rental.catalog.CatalogDtos.TripQuery;
 import org.roam.rental.common.ApiException;
@@ -61,6 +62,21 @@ public class CustomerService {
      * When not eligible, also fill heldUntil, headline, explanation and fixes (upload_license / change_driver / call).
      * The failed check supplies its own advice (Replace Conditional with Polymorphism: no switch on the check id).
      */
+    /**
+     * One customer's record, for the booking service (it used to call the repository directly). Staff can read
+     * any customer; a customer only their own record. 403 for someone else's, 404 when there is no such customer.
+     */
+    public CustomerRecord profile(String customerId, SessionUser caller) {
+        if (caller.role() == Role.CUSTOMER && !caller.id().equals(customerId)) {
+            throw ApiException.forbidden("You can only see your own details.");
+        }
+        CustomerRecord customer = repository.findById(customerId);
+        if (customer == null) {
+            throw ApiException.notFound("Customer");
+        }
+        return customer;
+    }
+
     public EligibilityResponse checkEligibility(Driver driver, TripQuery trip, SessionUser user) {
         CustomerRecord customer = user == null ? null : repository.findById(user.id());
         List<Check> checks = EligibilityChain.runAll(contextFor(driver, trip, customer));

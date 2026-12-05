@@ -6,7 +6,7 @@ Mazlami et al. (2017), see `migration/mazlami/`, checked against our domain.
 | Service | Folder | Port | Owner | Main endpoints |
 |---|---|---|---|---|
 | Gateway | `gateway/` | 8080 | Tom | routes `/api/*` to the services below; signs users in |
-| Customer | `customer-service/` | 8081 | Jagruti | `/api/eligibility`, `/api/licenses`, `/api/staff/customers` |
+| Customer | `customer-service/` | 8081 | Jagruti | `/api/eligibility`, `/api/licenses`, `/api/staff/customers`, `/api/customers/{id}` (for Booking) |
 | Payment | `payment-service/` | 8082 | Jagruti | `/api/payments/{ref}/hold` · `/release` · `/settle` |
 | Pricing + Catalog | `pricing-service/` | 8083 | Tom | `/api/quotes`, `/api/catalog`, `/api/availability`, `/api/staff/pricing/**` |
 | Fleet | `fleet-service/` | 8084 | Thomas | `/api/staff/fleet/**`, `/api/vin/{vin}` |
