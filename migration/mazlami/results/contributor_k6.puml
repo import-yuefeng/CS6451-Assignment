@@ -1,0 +1,126 @@
+@startuml contributor_k6
+skinparam shadowing false
+skinparam backgroundColor white
+package "Candidate 1" {
+  class Account
+  class AccountRepository
+  class AddonRateRule
+  class ApiError
+  class ApiException
+  class Auth
+  class AuthController
+  class AuthDtos
+  class AuthService
+  class BaseRateRule
+  class BookingDtos
+  class BookingStage
+  class BookingStatus
+  class CatalogController
+  class CatalogDtos
+  class CatalogRepository
+  class CheckStatus
+  class ClassId
+  class CustomerController
+  class CustomerDtos
+  class CustomerRecord
+  class D1AccountRepository
+  class D1CatalogRepository
+  class D1Client
+  class D1PricingRepository
+  class GlobalExceptionHandler
+  class LengthRateRule
+  class LoyaltyRateRule
+  class LoyaltyTier
+  class Money
+  class OnewayRateRule
+  class PricingContext
+  class PricingController
+  class PricingDtos
+  class PricingPipeline
+  class PricingRepository
+  class PricingRule
+  class PricingRuleRecord
+  class RentalApplication
+  class Role
+  class Row
+  class RuleResult
+  class SeasonRateRule
+  class SessionUser
+  class TaxRateRule
+  class VehicleClassRecord
+  class WebConfig
+  class YoungRateRule
+}
+package "Candidate 2" {
+  class AgeCheck
+  class AuditLogInterceptor
+  class BookingFactory
+  class BookingState
+  class CancelledState
+  class ChargeLimitInterceptor
+  class ClosedState
+  class ConcretePaymentDispatcher
+  class EligibilityChain
+  class EligibilityCheck
+  class EligibilityContext
+  class FailureAdvice
+  class Fixes
+  class FreeUnit
+  class GatewayResponse
+  class HistoryCheck
+  class LicenseCheck
+  class MockCardProvider
+  class MockCardProviderAdapter
+  class PaymentCheck
+  class PaymentContext
+  class PaymentDispatcher
+  class PaymentGateway
+  class PaymentInterceptor
+  class PickedUpState
+  class ReservedState
+  class ReturnedState
+  class TripRules
+}
+package "Candidate 3" {
+  class BookingRepository
+  class BookingService
+  class CatalogService
+  class CustomerRepository
+  class CustomerService
+  class D1CustomerRepository
+  class D1PaymentRepository
+  class PaymentRecord
+  class PaymentRepository
+  class PaymentService
+  class PricingService
+  class ReturnCharges
+  class StandardBookingFactory
+}
+package "Candidate 4" {
+  class BookedRental
+  class ChargeDecorator
+  class D1BookingAdapter
+  class DamageCharge
+  class LateReturnCharge
+  class PaymentKind
+  class RefuelCharge
+  class ReturnBill
+  class TaxOnCharges
+}
+package "Candidate 5" {
+  class BookingController
+  class BookingRecord
+  class D1VehicleRepository
+  class FleetController
+  class FleetDtos
+  class FleetService
+  class VehicleRecord
+  class VehicleRepository
+  class VehicleStatus
+}
+package "Candidate 6" {
+  class AvailableVehicleCreator
+  class IntakeVehicleCreator
+  class VehicleCreator
+}
+@enduml

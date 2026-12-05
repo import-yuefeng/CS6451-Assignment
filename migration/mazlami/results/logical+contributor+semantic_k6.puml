@@ -1,0 +1,120 @@
+@startuml logical+contributor+semantic_k6
+skinparam shadowing false
+skinparam backgroundColor white
+package "Candidate 1" {
+  class Account
+  class AccountRepository
+  class AddonRateRule
+  class Auth
+  class AuthController
+  class AuthDtos
+  class AuthService
+  class BaseRateRule
+  class BookingController
+  class BookingDtos
+  class BookingRepository
+  class BookingService
+  class BookingStage
+  class BookingStatus
+  class CatalogController
+  class CatalogDtos
+  class CatalogRepository
+  class CheckStatus
+  class ClassId
+  class CustomerController
+  class CustomerDtos
+  class CustomerRecord
+  class CustomerRepository
+  class CustomerService
+  class D1AccountRepository
+  class D1CatalogRepository
+  class D1Client
+  class D1CustomerRepository
+  class D1PaymentRepository
+  class D1PricingRepository
+  class LengthRateRule
+  class LoyaltyRateRule
+  class LoyaltyTier
+  class OnewayRateRule
+  class PaymentKind
+  class PaymentRecord
+  class PaymentRepository
+  class PaymentService
+  class PricingContext
+  class PricingController
+  class PricingDtos
+  class PricingPipeline
+  class PricingRepository
+  class PricingRule
+  class PricingRuleRecord
+  class PricingService
+  class Role
+  class RuleResult
+  class SeasonRateRule
+  class SessionUser
+  class StandardBookingFactory
+  class TaxRateRule
+  class VehicleClassRecord
+  class YoungRateRule
+}
+package "Candidate 2" {
+  class AgeCheck
+  class AuditLogInterceptor
+  class ChargeLimitInterceptor
+  class ConcretePaymentDispatcher
+  class EligibilityChain
+  class EligibilityCheck
+  class EligibilityContext
+  class FailureAdvice
+  class Fixes
+  class GatewayResponse
+  class HistoryCheck
+  class LicenseCheck
+  class MockCardProvider
+  class MockCardProviderAdapter
+  class PaymentCheck
+  class PaymentContext
+  class PaymentDispatcher
+  class PaymentGateway
+  class PaymentInterceptor
+}
+package "Candidate 3" {
+  class AvailableVehicleCreator
+  class D1VehicleRepository
+  class FleetController
+  class FleetDtos
+  class FleetService
+  class IntakeVehicleCreator
+  class VehicleCreator
+  class VehicleRecord
+  class VehicleRepository
+  class VehicleStatus
+}
+package "Candidate 4" {
+  class BookedRental
+  class BookingRecord
+  class ChargeDecorator
+  class D1BookingAdapter
+  class DamageCharge
+  class LateReturnCharge
+  class RefuelCharge
+  class ReturnBill
+  class ReturnCharges
+  class TaxOnCharges
+}
+package "Candidate 5" {
+  class BookingFactory
+  class BookingState
+  class CancelledState
+  class ClosedState
+  class FreeUnit
+  class PickedUpState
+  class ReservedState
+  class ReturnedState
+}
+package "Candidate 6" {
+  class ApiError
+  class ApiException
+  class GlobalExceptionHandler
+}
+@enduml
