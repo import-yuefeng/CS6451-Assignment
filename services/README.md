@@ -29,3 +29,14 @@ Mazlami et al. (2017), see `migration/mazlami/`, checked against our domain.
 cd services/payment-service && cp ../../backend/.env . && ./mvnw spring-boot:run
 curl -X POST localhost:8082/api/payments/RM-TEST/hold -i
 ```
+
+## End-to-end check (customer + payment)
+
+Start both services (one terminal each), then run the smoke script from the repository root:
+
+```
+cd services/customer-service && ./mvnw spring-boot:run
+cd services/payment-service && ./mvnw spring-boot:run
+bash services/smoke-customer-payment.sh
+```
+
