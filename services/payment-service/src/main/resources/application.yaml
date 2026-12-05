@@ -1,0 +1,23 @@
+# payment-service. Runs on its own port; the gateway routes to it. DB_URL and DB_SECRET come from .env in this folder.
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: payment-service
+  config:
+    import: optional:file:.env[.properties]
+  mvc:
+    format:
+      date-time: iso
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+server:
+  port: 8082
+
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}

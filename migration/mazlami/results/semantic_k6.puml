@@ -1,0 +1,86 @@
+@startuml semantic_k6
+skinparam shadowing false
+skinparam backgroundColor white
+package "Candidate 1" {
+  class AddonRateRule
+  class Auth
+  class AuthController
+  class BaseRateRule
+  class BookingController
+  class BookingDtos
+  class BookingFactory
+  class BookingService
+  class BookingState
+  class CancelledState
+  class CatalogDtos
+  class ClosedState
+  class CustomerController
+  class FleetController
+  class LengthRateRule
+  class LoyaltyRateRule
+  class OnewayRateRule
+  class PickedUpState
+  class PricingController
+  class PricingDtos
+  class PricingPipeline
+  class PricingRule
+  class PricingService
+  class ReservedState
+  class ReturnedState
+  class RuleResult
+  class SessionUser
+  class StandardBookingFactory
+  class TaxRateRule
+  class YoungRateRule
+}
+package "Candidate 2" {
+  class Account
+  class AvailableVehicleCreator
+  class ConcretePaymentDispatcher
+  class CustomerRecord
+  class D1AccountRepository
+  class D1BookingAdapter
+  class D1CatalogRepository
+  class D1CustomerRepository
+  class D1PaymentRepository
+  class D1PricingRepository
+  class D1VehicleRepository
+  class FleetDtos
+  class FleetService
+  class IntakeVehicleCreator
+  class PaymentContext
+  class PaymentDispatcher
+  class PaymentInterceptor
+  class PaymentRecord
+  class PaymentRepository
+  class PaymentService
+  class PricingRepository
+  class SeasonRateRule
+  class VehicleCreator
+  class VehicleRecord
+  class VehicleRepository
+}
+package "Candidate 3" {
+  class BookingStage
+  class BookingStatus
+  class CheckStatus
+  class LoyaltyTier
+  class Role
+}
+package "Candidate 4" {
+  class EligibilityChain
+  class EligibilityCheck
+  class HistoryCheck
+  class PaymentCheck
+}
+package "Candidate 5" {
+  class BookedRental
+  class ReturnBill
+  class ReturnCharges
+}
+package "Candidate 6" {
+  class MockCardProvider
+  class MockCardProviderAdapter
+  class PaymentGateway
+}
+@enduml

@@ -1,0 +1,74 @@
+@startuml logical_k6
+skinparam shadowing false
+skinparam backgroundColor white
+package "Candidate 1" {
+  class AvailableVehicleCreator
+  class D1VehicleRepository
+  class FleetController
+  class FleetDtos
+  class FleetService
+  class IntakeVehicleCreator
+  class VehicleCreator
+  class VehicleRecord
+  class VehicleRepository
+  class VehicleStatus
+}
+package "Candidate 2" {
+  class BookedRental
+  class BookingRecord
+  class ChargeDecorator
+  class D1BookingAdapter
+  class DamageCharge
+  class LateReturnCharge
+  class RefuelCharge
+  class ReturnBill
+  class ReturnCharges
+  class TaxOnCharges
+}
+package "Candidate 3" {
+  class AgeCheck
+  class EligibilityChain
+  class EligibilityCheck
+  class FailureAdvice
+  class Fixes
+  class HistoryCheck
+  class LicenseCheck
+  class PaymentCheck
+}
+package "Candidate 4" {
+  class BookingController
+  class BookingService
+  class D1PaymentRepository
+  class PaymentKind
+  class PaymentRecord
+  class PaymentRepository
+  class PaymentService
+  class StandardBookingFactory
+}
+package "Candidate 5" {
+  class AddonRateRule
+  class BaseRateRule
+  class LengthRateRule
+  class LoyaltyRateRule
+  class SeasonRateRule
+  class TaxRateRule
+  class YoungRateRule
+}
+package "Candidate 6" {
+  class CatalogRepository
+  class CatalogService
+  class D1CatalogRepository
+  class D1Client
+}
+package "Candidate 7" {
+  class GatewayResponse
+  class MockCardProvider
+  class MockCardProviderAdapter
+  class PaymentGateway
+}
+package "Candidate 8" {
+  class PricingContext
+  class PricingRepository
+  class PricingService
+}
+@enduml
