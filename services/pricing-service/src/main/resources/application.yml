@@ -1,0 +1,23 @@
+# pricing-service (pricing + catalog). Runs on its own port; the gateway routes to it. DB_URL and DB_SECRET come from .env in this folder.
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: pricing-service
+  config:
+    import: optional:file:.env[.properties]
+  mvc:
+    format:
+      date-time: iso
+
+server:
+  port: 8083
+
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}
+
+# Pricing asks the customer service for a customer's loyalty tier and date of birth (GET /api/customers/{id}).
+services:
+  customer-url: http://localhost:8081
