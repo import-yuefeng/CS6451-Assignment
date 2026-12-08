@@ -1,0 +1,14 @@
+# fleet-service. The gateway routes /api/staff/fleet and /api/vin here. DB_URL and DB_SECRET come from .env.
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: fleet-service
+  config:
+    import: optional:file:.env[.properties]
+server:
+  port: 8084
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}
