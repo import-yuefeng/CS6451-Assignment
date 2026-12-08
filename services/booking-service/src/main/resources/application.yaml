@@ -1,0 +1,29 @@
+# booking-service. Runs on its own port; the gateway routes to it. DB_URL and DB_SECRET come from .env in this folder.
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: booking-service
+  config:
+    import: optional:file:.env[.properties]
+  mvc:
+    format:
+      date-time: iso
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+server:
+  port: 8085
+
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}
+
+# The other services Booking calls over REST (through their own ports, not the gateway).
+services:
+  customer-url: http://localhost:8081
+  payment-url: http://localhost:8082
+  pricing-url: http://localhost:8083
