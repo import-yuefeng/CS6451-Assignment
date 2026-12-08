@@ -1,0 +1,26 @@
+$ python3 mazlami.py CS6451-Assignment --src backend/src/main/java --k 8 --exclude common/ RentalApplication.java --base-package org.roam.rental --out results
+Run on: 2026-11-18 10:06 UTC   Repo commit: 73a9be1 SmokeTest: book with a real quote id instead of the removed Q-SAMPLE
+
+Classes: 102   Packages: 7   Commits: 109   Developers: 4   References: 373
+Our own packages:  crossing 20%   TSR 0.54
+
+== semantic ==
+  pieces before any cut: 1   groups: 8   sizes: [94, 2, 1, 1, 1, 1, 1, 1]
+  ARI 0.01   (pairs 5151, ours 805, method 4372, agree 693, luck 683.3, perfect 2588.5)
+  crossing 15%   TSR 0.38
+
+== logical ==
+  pieces before any cut: 28   groups: 28   sizes: [63, 7, 4, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+  ARI 0.10   (pairs 5151, ours 805, method 1983, agree 417, luck 309.9, perfect 1394.0)
+  crossing 55%   TSR 0.28
+
+== contributor ==
+  pieces before any cut: 1   groups: 8   sizes: [95, 1, 1, 1, 1, 1, 1, 1]
+  ARI 0.04   (pairs 5151, ours 805, method 4465, agree 770, luck 697.8, perfect 2635.0)
+  crossing 8%   TSR 0.34
+
+== combined ==
+  pieces before any cut: 1   groups: 8   sizes: [89, 6, 2, 1, 1, 1, 1, 1]
+  ARI 0.02   (pairs 5151, ours 805, method 3932, agree 651, luck 614.5, perfect 2368.5)
+  crossing 18%   TSR 0.34
+
