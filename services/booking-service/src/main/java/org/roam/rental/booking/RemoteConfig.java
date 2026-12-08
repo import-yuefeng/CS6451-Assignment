@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -28,7 +29,9 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>passes on the gateway's X-User-Id and X-Role headers (rule 3 in services/README.md);</li>
  *   <li>turns an error answer {"error": {code, message}} back into our ApiException with the same status, so the
  *       customer sees the same error as in the monolith (e.g. 409 payment_declined);</li>
- *   <li>gives up after 2 s (connect) / 5 s (read).</li>
+ *   <li>gives up after 2 s (connect) / 5 s (read);</li>
+ *   <li>writes and reads JSON with this service's own settings (WebConfig: dates as 2026-10-16T10:00), the format
+ *       the other services expect.</li>
  * </ul>
  */
 @Configuration
@@ -37,25 +40,26 @@ public class RemoteConfig {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Bean
-    CustomerClient customerClient(@Value("${services.customer-url}") String url) {
-        return new CustomerClient(restClient(RestClient.builder(), url).build());
+    CustomerClient customerClient(@Value("${services.customer-url}") String url, JsonMapper json) {
+        return new CustomerClient(restClient(RestClient.builder(), url, json).build());
     }
 
     @Bean
-    PricingClient pricingClient(@Value("${services.pricing-url}") String url) {
-        return new PricingClient(restClient(RestClient.builder(), url).build());
+    PricingClient pricingClient(@Value("${services.pricing-url}") String url, JsonMapper json) {
+        return new PricingClient(restClient(RestClient.builder(), url, json).build());
     }
 
     @Bean
-    PaymentClient paymentClient(@Value("${services.payment-url}") String url) {
-        return new PaymentClient(restClient(RestClient.builder(), url).build());
+    PaymentClient paymentClient(@Value("${services.payment-url}") String url, JsonMapper json) {
+        return new PaymentClient(restClient(RestClient.builder(), url, json).build());
     }
 
-    static RestClient.Builder restClient(RestClient.Builder builder, String baseUrl) {
+    static RestClient.Builder restClient(RestClient.Builder builder, String baseUrl, JsonMapper json) {
         SimpleClientHttpRequestFactory timeouts = new SimpleClientHttpRequestFactory();
         timeouts.setConnectTimeout(Duration.ofSeconds(2));
         timeouts.setReadTimeout(Duration.ofSeconds(5));
         return builder.baseUrl(baseUrl).requestFactory(timeouts)
+                .configureMessageConverters(converters -> converters.withJsonConverter(new JacksonJsonHttpMessageConverter(json)))
                 .requestInterceptor((request, body, execution) -> {
                     forwardGatewayHeaders(request);
                     return execution.execute(request, body);
