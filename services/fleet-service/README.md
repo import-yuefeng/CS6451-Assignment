@@ -1,19 +1,34 @@
 # Fleet service (port 8084)
 
-The staff board that is cut from the monolith's fleet package
+The staff board, taken out of the monolith's fleet package. Staff use it to see the cars at a branch, add a car, and mark one available, under maintenance, or retired. Owner: Thomas.
 
 | Endpoint | Who | Does |
 |---|---|---|
-| `GET /api/staff/fleet?location=FRA` | Staff | Cars at 1 branch |
-| `POST /api/staff/fleet` | Staff | Add car |
+| `GET /api/staff/fleet?location=FRA` | Staff | Cars at one branch |
+| `POST /api/staff/fleet` | Staff | Add a car |
 | `GET /api/staff/fleet/{unit}` | Staff | One car |
-| `PATCH /api/staff/fleet/{unit}/status` | Staff | Available, under maintenance or retired |
-| `GET /api/vin/{vin}` | Staff | Suggest a class and year |
+| `PATCH /api/staff/fleet/{unit}/status` | Staff | Available, maintenance, or retired |
+| `GET /api/vin/{vin}` | Staff | Suggest a class and a year |
 
-The gateway sends `X-User-Id` and `X-Role`. A customer is 403, and no headers is 401.
+The gateway passes `X-User-Id` and `X-Role`. No headers means 401. A customer is 403.
 
-Stored status is available, under maintenance or retired. Reserved and on rent are refused, because they come from a booking. Owns the `vehicles` table in the shared D1 database, and it does not read `bookings`. The maintenance note is checked on the request. It's not a column on that table.
+A stored car is `available`, `maintenance`, or `retired`. Reserved and on rent are refused, because those come from a booking. This service writes the shared `vehicles` table and does not read `bookings`. A car going under maintenance needs a note on the request. That note is not a column, so it is not kept.
 
-Run: `cp ../../backend/.env . && ./mvnw spring-boot:run` from `backend`'s wrapper if this folder has no wrapper: `./backend/mvnw -f services/fleet-service/pom.xml spring-boot:run`
+This folder has no Maven wrapper. From here:
 
-Tests: `./backend/mvnw -B -f services/fleet-service/pom.xml test`
+```
+cp ../../backend/.env .
+../../backend/mvnw spring-boot:run
+```
+
+From the repo root:
+
+```
+./backend/mvnw -f services/fleet-service/pom.xml spring-boot:run
+```
+
+Tests, from the repo root:
+
+```
+./backend/mvnw -B -f services/fleet-service/pom.xml test
+```
