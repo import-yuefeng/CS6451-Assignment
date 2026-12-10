@@ -6,3 +6,8 @@ backend-reference/
 .env.*
 .wrangler/
 worker/
+services/.run/
+# IDE project files (Eclipse / VS Code Java), generated per machine
+.classpath
+.project
+.settings/

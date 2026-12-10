@@ -1,0 +1,31 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  application:
+    name: gateway
+  config:
+    import: optional:file:.env[.properties]
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        name: roam_session
+        http-only: true
+        same-site: lax
+
+db:
+  url: ${DB_URL}
+  secret: ${DB_SECRET}
+
+services:
+  customer: http://localhost:8081
+  pricing: http://localhost:8083
+  fleet: http://localhost:8084
+  booking: http://localhost:8085
